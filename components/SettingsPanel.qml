@@ -1844,18 +1844,18 @@ Item {
                 }
             }
 
-            // Style: bars, one gap-free wave, or columns of blocks.
+            // Style: bars, one gap-free wave, columns of blocks, or a line.
             Row {
                 width: parent.width
                 spacing: 8
 
                 Repeater {
-                    model: ["bars", "wave", "blocks"]
+                    model: ["bars", "wave", "blocks", "line"]
 
                     delegate: Rectangle {
                         id: spectrumStyleChoice
                         required property string modelData
-                        width: (panel.contentWidth - 16) / 3
+                        width: (panel.contentWidth - 24) / 4
                         height: panel.sidebarRowHeight
                         radius: panel.controlRadius
                         color: backend.edgeSpectrumStyle === spectrumStyleChoice.modelData

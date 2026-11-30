@@ -42,13 +42,19 @@ Item {
     property real waveSpacing: 48
     property var waveHeights: []
     readonly property bool showWave: wave && orientation === SpectrumBars.Inward
+    // Line (Inward only): straight strokes joining the bar tips, one point per
+    // bar column; shares the wave's eased heights.
+    property bool line: false
+    readonly property int lineWidth: 4
+    readonly property bool showLine: line && !showWave
+        && orientation === SpectrumBars.Inward
     // Blocks (Inward only): the bars cut into rounded blocks that fade toward the
     // tips. Columns, gap, timing and baseline match the bars, so switching style
     // keeps everything in place. Every column keeps its base block lit.
     property bool blocks: false
     readonly property int blockHeight: 9
     readonly property real blockFade: 0.44
-    readonly property bool showBlocks: blocks && !showWave
+    readonly property bool showBlocks: blocks && !showWave && !showLine
         && orientation === SpectrumBars.Inward
     readonly property int blockRows: Math.max(1,
         Math.floor((height + gap) / (blockHeight + gap)))
@@ -103,7 +109,7 @@ Item {
 
     function updateWave() {
         const step = inwardBarWidth + gap
-        const group = Math.max(1, Math.round(waveSpacing / step))
+        const group = showLine ? 1 : Math.max(1, Math.round(waveSpacing / step))
         const count = Math.ceil(inwardBarCount / group)
         const rise = easeFactor(riseDuration)
         const fall = easeFactor(fallDuration)
@@ -118,7 +124,10 @@ Item {
             next.push(current + (target - current) * (target > current ? rise : fall))
         }
         waveHeights = next
-        waveCanvas.requestPaint()
+        if (showLine)
+            lineCanvas.requestPaint()
+        else
+            waveCanvas.requestPaint()
     }
 
     // Level (0 to 1) of one of count columns, mirrored around the middle.
@@ -161,7 +170,7 @@ Item {
     onLevelsChanged: {
         if (peakFocus)
             focusedLevels = focusPeaks(levels)
-        if (showWave)
+        if (showWave || showLine)
             updateWave()
         if (showBlocks)
             updateBlocks()
@@ -270,6 +279,47 @@ Item {
         }
     }
 
+    onShowLineChanged: if (showLine) updateWave()
+
+    Canvas {
+        id: lineCanvas
+        objectName: "spectrum-line"
+        anchors.fill: parent
+        visible: visualizer.showLine
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            ctx.clearRect(0, 0, width, height)
+            const heights = visualizer.waveHeights
+            if (heights.length === 0)
+                return
+            const step = visualizer.inwardBarWidth + visualizer.gap
+            const inset = visualizer.lineWidth / 2
+            // Half the stroke stays inside the strip at the base and the peaks.
+            const pointY = index => Math.max(inset,
+                height - Math.max(inset, heights[index]))
+
+            ctx.globalAlpha = visualizer.barOpacity
+            ctx.strokeStyle = visualizer.barColor
+            ctx.lineWidth = visualizer.lineWidth
+            ctx.lineJoin = "round"
+            ctx.beginPath()
+            // Start and end level past the sides so the line spans the edge.
+            ctx.moveTo(-inset, pointY(0))
+            // The mirrored middle columns are equal: one point keeps the peak sharp.
+            const middle = heights.length / 2
+            for (let index = 0; index < heights.length; index++) {
+                if (index === middle)
+                    continue
+                ctx.lineTo(index === middle - 1 ? width / 2
+                    : index * step + visualizer.inwardBarWidth / 2, pointY(index))
+            }
+            ctx.lineTo(width + inset, pointY(heights.length - 1))
+            ctx.stroke()
+        }
+    }
+
     onShowBlocksChanged: if (showBlocks) updateBlocks()
     onBlockRowsChanged: if (showBlocks) updateBlocks()
     onInwardBarCountChanged: if (showBlocks) updateBlocks()
@@ -322,12 +372,12 @@ Item {
         id: inwardBars
         anchors.fill: parent
         visible: visualizer.orientation === SpectrumBars.Inward
-            && !visualizer.showWave && !visualizer.showBlocks
+            && !visualizer.showWave && !visualizer.showLine && !visualizer.showBlocks
         opacity: visualizer.barOpacity
 
         Repeater {
             // No bar delegates (and their per-frame bindings) while a canvas style shows.
-            model: visualizer.showWave || visualizer.showBlocks ? 0 : visualizer.inwardBarCount
+            model: visualizer.showWave || visualizer.showLine || visualizer.showBlocks ? 0 : visualizer.inwardBarCount
 
             delegate: Item {
                 id: bar

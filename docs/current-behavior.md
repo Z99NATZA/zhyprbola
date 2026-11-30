@@ -139,9 +139,9 @@ background or animation.
 Settings -> Spectrum: enable the edge spectrum, choose its edge and bar length.
 Bar length: sm (54 px), md (108 px), lg (161 px; original default).
 Style: bars (default) or wave (one gap-free filled shape; neighbouring bars merge
-about every 48 px and join with smooth curves), or blocks (the bars cut into
+about every 48 px and join with smooth curves), blocks (the bars cut into
 rounded blocks that fade toward the tips, on the same columns, gap and baseline;
-the base block always stays lit).
+the base block always stays lit), or line (4 px straight strokes joining the bar tips).
 Saved as edge-spectrum-style.
 Changes apply live and persist. Bar width, spacing, and the edge baseline stay fixed.
 The edge spectrum stays above other windows by default and lets clicks pass through.

@@ -389,6 +389,26 @@ private slots:
         settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
         QTRY_VERIFY(!blocks->isVisible());
 
+        // Line style: one point per bar column, resting low with tall peaks.
+        auto *line = findItem(window->contentItem(), QStringLiteral("spectrum-line"));
+        QVERIFY(line);
+        QVERIFY(!line->isVisible());
+        settings.setEdgeSpectrumStyle(QStringLiteral("line"));
+        QTRY_VERIFY(line->isVisible());
+        QVERIFY(!wave->isVisible() && !blocks->isVisible());
+        QCOMPARE(Backend().edgeSpectrumStyle(), QStringLiteral("line"));
+        const QVariantList points = bars->property("waveHeights").toList();
+        QCOMPARE(points.size(), bars->property("inwardBarCount").toInt());
+        qreal lineMin = bars->height(), lineMax = 0;
+        for (const QVariant &point : points) {
+            lineMin = std::min(lineMin, point.toReal());
+            lineMax = std::max(lineMax, point.toReal());
+        }
+        QCOMPARE(lineMin, minimum);
+        QVERIFY(lineMax > minimum + (bars->height() - minimum) * 0.5);
+        settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
+        QTRY_VERIFY(!line->isVisible());
+
         settings.setEdgeSpectrumSize(QStringLiteral("invalid"));
         QCOMPARE(settings.edgeSpectrumSize(), QStringLiteral("lg"));
         QFile saved(directory.filePath(QStringLiteral("zhyprbola/edge-spectrum-size")));
@@ -436,7 +456,7 @@ private slots:
         }
         QCOMPARE(backend.edgeSpectrumStyle(), QStringLiteral("bars"));
         for (const QString &style : {QStringLiteral("wave"), QStringLiteral("blocks"),
-                 QStringLiteral("bars")}) {
+                 QStringLiteral("line"), QStringLiteral("bars")}) {
             auto *choice = findItem(item, QStringLiteral("spectrum-style-") + style);
             QVERIFY(choice);
             QVERIFY(choice->isVisible());
