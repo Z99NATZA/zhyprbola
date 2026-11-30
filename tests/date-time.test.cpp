@@ -361,6 +361,34 @@ private slots:
         settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
         QTRY_VERIFY(!wave->isVisible());
 
+        // Blocks style: whole blocks per column, base lit, only peaks reach up.
+        auto *blocks = findItem(window->contentItem(), QStringLiteral("spectrum-blocks"));
+        QVERIFY(blocks);
+        QVERIFY(!blocks->isVisible());
+        settings.setEdgeSpectrumStyle(QStringLiteral("blocks"));
+        QTRY_VERIFY(blocks->isVisible());
+        QVERIFY(!wave->isVisible());
+        QCOMPARE(Backend().edgeSpectrumStyle(), QStringLiteral("blocks"));
+        for (const auto &[size, rows] : {std::pair{QStringLiteral("sm"), 4},
+                 std::pair{QStringLiteral("md"), 8}, std::pair{QStringLiteral("lg"), 12}}) {
+            settings.setEdgeSpectrumSize(size);
+            QTRY_COMPARE(bars->property("blockRows").toInt(), rows);
+            for (int frame = 0; frame < 20; ++frame)
+                QVERIFY(QMetaObject::invokeMethod(bars, "updateBlocks"));
+            const QVariantList lit = bars->property("litBlocks").toList();
+            QCOMPARE(lit.size(), bars->property("inwardBarCount").toInt());
+            int low = rows, high = 0;
+            for (const QVariant &value : lit) {
+                low = std::min(low, value.toInt());
+                high = std::max(high, value.toInt());
+            }
+            QCOMPARE(low, 1);
+            QVERIFY(high > rows / 2 && high <= rows);
+            QVERIFY(lit.first() == lit.last());
+        }
+        settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
+        QTRY_VERIFY(!blocks->isVisible());
+
         settings.setEdgeSpectrumSize(QStringLiteral("invalid"));
         QCOMPARE(settings.edgeSpectrumSize(), QStringLiteral("lg"));
         QFile saved(directory.filePath(QStringLiteral("zhyprbola/edge-spectrum-size")));
@@ -407,7 +435,8 @@ private slots:
             QVERIFY(check->isVisible());
         }
         QCOMPARE(backend.edgeSpectrumStyle(), QStringLiteral("bars"));
-        for (const QString &style : {QStringLiteral("wave"), QStringLiteral("bars")}) {
+        for (const QString &style : {QStringLiteral("wave"), QStringLiteral("blocks"),
+                 QStringLiteral("bars")}) {
             auto *choice = findItem(item, QStringLiteral("spectrum-style-") + style);
             QVERIFY(choice);
             QVERIFY(choice->isVisible());

@@ -1617,7 +1617,8 @@ void Backend::setEdgeSpectrumPosition(const QString &position) {
 namespace {
 const QStringList edgeSpectrumSizes = {QStringLiteral("sm"), QStringLiteral("md"),
     QStringLiteral("lg")};
-const QStringList edgeSpectrumStyles = {QStringLiteral("bars"), QStringLiteral("wave")};
+const QStringList edgeSpectrumStyles = {QStringLiteral("bars"), QStringLiteral("wave"),
+    QStringLiteral("blocks")};
 }
 
 // Size, style and the switch are watched files so a running edge strip follows

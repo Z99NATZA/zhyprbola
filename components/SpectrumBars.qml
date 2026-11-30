@@ -42,8 +42,19 @@ Item {
     property real waveSpacing: 48
     property var waveHeights: []
     readonly property bool showWave: wave && orientation === SpectrumBars.Inward
+    // Blocks (Inward only): the bars cut into rounded blocks that fade toward the
+    // tips. Columns, gap, timing and baseline match the bars, so switching style
+    // keeps everything in place. Every column keeps its base block lit.
+    property bool blocks: false
+    readonly property int blockHeight: 9
+    readonly property real blockFade: 0.44
+    readonly property bool showBlocks: blocks && !showWave
+        && orientation === SpectrumBars.Inward
+    readonly property int blockRows: Math.max(1,
+        Math.floor((height + gap) / (blockHeight + gap)))
+    property var blockHeights: []
+    property var litBlocks: []
     readonly property int inwardBarCount: Math.max(2, barCount - barCount % 2)
-    readonly property int inwardHalfCount: inwardBarCount / 2
     readonly property real inwardBarWidth: Math.max(2,
         (width - (inwardBarCount - 1) * gap) / inwardBarCount)
 
@@ -63,13 +74,39 @@ Item {
         return shaped
     }
 
+    function easeFactor(duration) {
+        return 1 - Math.exp(-3 * (1000 / 60) / Math.max(1, duration))
+    }
+
+    function updateBlocks() {
+        const rise = easeFactor(riseDuration)
+        const fall = easeFactor(fallDuration)
+        const previous = blockHeights.length === inwardBarCount ? blockHeights : []
+        const next = []
+        const lit = []
+        let changed = litBlocks.length !== inwardBarCount
+        for (let column = 0; column < inwardBarCount; column++) {
+            const target = levelAt(column, inwardBarCount)
+            const current = column < previous.length ? previous[column] : target
+            const level = current + (target - current) * (target > current ? rise : fall)
+            next.push(level)
+            lit.push(1 + Math.round(level * (blockRows - 1)))
+            changed = changed || lit[column] !== litBlocks[column]
+        }
+        blockHeights = next
+        // Most frames move a column by less than a block: nothing to repaint.
+        if (!changed)
+            return
+        litBlocks = lit
+        blocksCanvas.requestPaint()
+    }
+
     function updateWave() {
         const step = inwardBarWidth + gap
         const group = Math.max(1, Math.round(waveSpacing / step))
         const count = Math.ceil(inwardBarCount / group)
-        const frame = 1000 / 60
-        const rise = 1 - Math.exp(-3 * frame / Math.max(1, riseDuration))
-        const fall = 1 - Math.exp(-3 * frame / Math.max(1, fallDuration))
+        const rise = easeFactor(riseDuration)
+        const fall = easeFactor(fallDuration)
         const previous = waveHeights.length === count ? waveHeights : []
         const next = []
         for (let point = 0; point < count; point++) {
@@ -84,19 +121,24 @@ Item {
         waveCanvas.requestPaint()
     }
 
-    function inwardHeight(index) {
+    // Level (0 to 1) of one of count columns, mirrored around the middle.
+    function levelAt(index, count) {
         const source = (peakFocus ? focusedLevels : levels) || []
         if (source.length === 0)
-            return minimumBarHeight
+            return 0
 
-        const mirroredIndex = Math.min(index, inwardBarCount - 1 - index)
-        const sourceT = inwardHalfCount === 1 ? 0
-            : 1 - mirroredIndex / (inwardHalfCount - 1)
+        const half = count / 2
+        const mirroredIndex = Math.min(index, count - 1 - index)
+        const sourceT = half === 1 ? 0 : 1 - mirroredIndex / (half - 1)
         const sample = Math.min(source.length - 1,
             Math.floor(sourceT * (source.length - 1)))
         const value = Math.max(0, source[sample])
-        const level = Math.min(1, (peakFocus ? value : Math.sqrt(value)) * sensitivity)
-        return minimumBarHeight + (height - minimumBarHeight) * level
+        return Math.min(1, (peakFocus ? value : Math.sqrt(value)) * sensitivity)
+    }
+
+    function inwardHeight(index) {
+        return minimumBarHeight
+            + (height - minimumBarHeight) * levelAt(index, inwardBarCount)
     }
 
     readonly property string orientationLabel: {
@@ -121,6 +163,8 @@ Item {
             focusedLevels = focusPeaks(levels)
         if (showWave)
             updateWave()
+        if (showBlocks)
+            updateBlocks()
         if (orientation !== SpectrumBars.Inward)
             bars.requestPaint()
     }
@@ -226,15 +270,64 @@ Item {
         }
     }
 
+    onShowBlocksChanged: if (showBlocks) updateBlocks()
+    onBlockRowsChanged: if (showBlocks) updateBlocks()
+    onInwardBarCountChanged: if (showBlocks) updateBlocks()
+
+    Canvas {
+        id: blocksCanvas
+        objectName: "spectrum-blocks"
+        anchors.fill: parent
+        visible: visualizer.showBlocks
+
+        Connections {
+            target: visualizer
+            function onBarColorChanged() { blocksCanvas.requestPaint() }
+            function onBarOpacityChanged() { blocksCanvas.requestPaint() }
+        }
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            ctx.clearRect(0, 0, width, height)
+            const lit = visualizer.litBlocks
+            const stepX = visualizer.inwardBarWidth + visualizer.gap
+            const stepY = visualizer.blockHeight + visualizer.gap
+            // Whole pixels keep the block edges crisp.
+            const left = column => Math.round(column * stepX)
+            const blockWidth = Math.max(1,
+                Math.floor(visualizer.inwardBarWidth))
+
+            ctx.fillStyle = visualizer.barColor
+            ctx.fillRule = Qt.WindingFill
+            // One path per row: every block in a row shares its opacity.
+            for (let row = 0; row < visualizer.blockRows; row++) {
+                ctx.globalAlpha = visualizer.barOpacity
+                    * (1 - visualizer.blockFade * row / Math.max(1, visualizer.blockRows - 1))
+                const y = height - row * stepY - visualizer.blockHeight
+                ctx.beginPath()
+                for (let column = 0; column < lit.length; column++) {
+                    if (row >= lit[column])
+                        continue
+                    ctx.roundedRect(left(column), y, blockWidth, visualizer.blockHeight, 3, 3)
+                    if (row === 0 && visualizer.flatBaseline)
+                        ctx.rect(left(column), height - 3, blockWidth, 3)
+                }
+                ctx.fill()
+            }
+        }
+    }
+
     Item {
         id: inwardBars
         anchors.fill: parent
-        visible: visualizer.orientation === SpectrumBars.Inward && !visualizer.showWave
+        visible: visualizer.orientation === SpectrumBars.Inward
+            && !visualizer.showWave && !visualizer.showBlocks
         opacity: visualizer.barOpacity
 
         Repeater {
-            // No bar delegates (and their per-frame bindings) while the wave shows.
-            model: visualizer.showWave ? 0 : visualizer.inwardBarCount
+            // No bar delegates (and their per-frame bindings) while a canvas style shows.
+            model: visualizer.showWave || visualizer.showBlocks ? 0 : visualizer.inwardBarCount
 
             delegate: Item {
                 id: bar
