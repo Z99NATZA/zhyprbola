@@ -1844,8 +1844,8 @@ Item {
                 }
             }
 
-            // Style: bars, one gap-free wave, columns of blocks, a line, or the
-            // line with a faint area under it.
+            // Style: bars, one gap-free wave, columns of blocks, a line, or a
+            // solid shape with sharp teeth.
             Grid {
                 width: parent.width
                 columns: 3

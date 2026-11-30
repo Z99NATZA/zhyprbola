@@ -45,9 +45,9 @@ Item {
     // Line (Inward only): straight strokes joining the bar tips, one point per
     // bar column; shares the wave's eased heights.
     property bool line: false
-    // lineFill turns it into a mountain: a faint area from the line to the edge.
+    // lineFill makes it one solid shape down to the edge, like the wave but with
+    // sharp teeth instead of curves.
     property bool lineFill: false
-    readonly property real lineFillOpacity: 0.25
     readonly property int lineWidth: 4
     readonly property bool showLine: line && !showWave
         && orientation === SpectrumBars.Inward
@@ -289,8 +289,6 @@ Item {
         objectName: "spectrum-line"
         anchors.fill: parent
         visible: visualizer.showLine
-        // On the item, so the line over the area stays one even color.
-        opacity: visualizer.barOpacity
 
         Connections {
             target: visualizer
@@ -305,11 +303,12 @@ Item {
             if (heights.length === 0)
                 return
             const step = visualizer.inwardBarWidth + visualizer.gap
-            const inset = visualizer.lineWidth / 2
-            // Half the stroke stays inside the strip at the base and the peaks.
+            // A stroke needs half its width kept inside; a solid shape does not.
+            const inset = visualizer.lineFill ? 0 : visualizer.lineWidth / 2
             const pointY = index => Math.max(inset,
                 height - Math.max(inset, heights[index]))
 
+            ctx.globalAlpha = visualizer.barOpacity
             ctx.fillStyle = visualizer.barColor
             ctx.strokeStyle = visualizer.barColor
             ctx.lineWidth = visualizer.lineWidth
@@ -326,15 +325,13 @@ Item {
                     : index * step + visualizer.inwardBarWidth / 2, pointY(index))
             }
             ctx.lineTo(width + inset, pointY(heights.length - 1))
-            ctx.stroke()
-            if (!visualizer.lineFill)
+            if (!visualizer.lineFill) {
+                ctx.stroke()
                 return
-            // Same path, closed along the edge; painted behind the line.
-            ctx.lineTo(width + inset, height)
-            ctx.lineTo(-inset, height)
+            }
+            ctx.lineTo(width, height)
+            ctx.lineTo(0, height)
             ctx.closePath()
-            ctx.globalCompositeOperation = "destination-over"
-            ctx.globalAlpha = visualizer.lineFillOpacity
             ctx.fill()
         }
     }
