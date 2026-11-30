@@ -80,6 +80,7 @@ QString dockConfigPath(const QString &name) {
 }
 
 constexpr int keyVisualizerMinimumWidth = 200;
+constexpr int radialSpectrumMinimumSize = 220;
 constexpr int keyCaptureRetryMs = 2000;
 constexpr int keyCaptureWatchdogMs = 8000;
 
@@ -359,7 +360,7 @@ QStringList dockComponentKeys() {
         QStringLiteral("todo"), QStringLiteral("note"),
         QStringLiteral("calendar"), QStringLiteral("input-source"),
         QStringLiteral("power"), QStringLiteral("components"),
-        QStringLiteral("key-visualizer")};
+        QStringLiteral("key-visualizer"), QStringLiteral("radial-spectrum")};
 }
 
 bool dockQuickAllowed(const QString &key) {
@@ -406,9 +407,9 @@ QStringList defaultOpacityEnabledComponents() {
     return {QStringLiteral("settings"), QStringLiteral("bluetooth"),
         QStringLiteral("wifi"), QStringLiteral("clock"), QStringLiteral("weather"),
         QStringLiteral("key-visualizer"), QStringLiteral("system-status"),
-        QStringLiteral("audio-spectrum"), QStringLiteral("music"),
-        QStringLiteral("todo"), QStringLiteral("note"), QStringLiteral("calendar"),
-        QStringLiteral("screenshots")};
+        QStringLiteral("audio-spectrum"), QStringLiteral("radial-spectrum"),
+        QStringLiteral("music"), QStringLiteral("todo"), QStringLiteral("note"),
+        QStringLiteral("calendar"), QStringLiteral("screenshots")};
 }
 
 QStringList opacityComponentKeys() {
@@ -479,6 +480,7 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
         || panelName == QLatin1String("clock-weather");
     m_pollMusic = desktop || panelName == QLatin1String("music");
     m_pollSpectrum = m_pollMusic || panelName == QLatin1String("audio-spectrum")
+        || panelName == QLatin1String("radial-spectrum")
         || panelName == QLatin1String("edge-spectrum");
     connect(&m_themeWatcher, &QFileSystemWatcher::directoryChanged,
         this, &Backend::refreshTheme);
@@ -591,8 +593,10 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
     m_dockVisibleComponents.removeAll(QStringLiteral("brightness"));
     m_dockVisibleComponents.removeAll(QStringLiteral("battery"));
     m_dockVisibleComponents.removeAll(QStringLiteral("key-visualizer"));
+    m_dockVisibleComponents.removeAll(QStringLiteral("radial-spectrum"));
     m_dockQuickComponents = {QStringLiteral("sound"), QStringLiteral("brightness"),
-        QStringLiteral("battery"), QStringLiteral("key-visualizer")};
+        QStringLiteral("battery"), QStringLiteral("key-visualizer"),
+        QStringLiteral("radial-spectrum")};
     QFile dockComponentsFile(dockConfigPath(QStringLiteral("dock-components")));
     if (dockComponentsFile.open(QIODevice::ReadOnly)) {
         const QJsonDocument document = QJsonDocument::fromJson(dockComponentsFile.readAll());
@@ -636,6 +640,7 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
                     (name == QLatin1String("sound") || name == QLatin1String("brightness")
                         || name == QLatin1String("battery")
                         || name == QLatin1String("key-visualizer")
+                        || name == QLatin1String("radial-spectrum")
                         ? m_dockQuickComponents : m_dockVisibleComponents).append(name);
             for (const QString &name : {QStringLiteral("key-count"), QStringLiteral("time-display"),
                      QStringLiteral("date-display"), QStringLiteral("workspaces")}) {
@@ -653,6 +658,12 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
     QFile wallpaperFile(dockConfigPath(QStringLiteral("use-wallpaper")));
     if (wallpaperFile.open(QIODevice::ReadOnly))
         m_useWallpaper = wallpaperFile.readAll().trimmed() == "true";
+    QFile radialSizeFile(dockConfigPath(QStringLiteral("radial-spectrum-size")));
+    if (radialSizeFile.open(QIODevice::ReadOnly)) {
+        const int size = radialSizeFile.readAll().trimmed().toInt();
+        if (size > 0)
+            m_radialSpectrumSize = std::clamp(size, radialSpectrumMinimumSize, 4096);
+    }
     QFile edgeEnabledFile(dockConfigPath(QStringLiteral("edge-spectrum-enabled")));
     if (edgeEnabledFile.open(QIODevice::ReadOnly))
         m_edgeSpectrumEnabled = edgeEnabledFile.readAll().trimmed() == "true";
@@ -814,6 +825,7 @@ QStringList cardBorderKeys() {
         QStringLiteral("calendar"),
         QStringLiteral("system-status"),
         QStringLiteral("audio-spectrum"),
+        QStringLiteral("radial-spectrum"),
         QStringLiteral("key-visualizer")
     };
 }
@@ -1557,6 +1569,7 @@ void Backend::openDockComponent(const QString &key) {
         QStringLiteral("weather"),
         QStringLiteral("system-status"),
         QStringLiteral("audio-spectrum"),
+        QStringLiteral("radial-spectrum"),
         QStringLiteral("music"),
         QStringLiteral("sound"),
         QStringLiteral("brightness"),
@@ -1595,6 +1608,14 @@ void Backend::setUseWallpaper(bool enabled) {
         : QStringLiteral("false"))) return;
     m_useWallpaper = enabled;
     emit dockSettingsChanged();
+}
+
+void Backend::setRadialSpectrumSize(int size) {
+    size = std::clamp(size, radialSpectrumMinimumSize, 4096);
+    if (size == m_radialSpectrumSize) return;
+    if (!writeDockConfig(QStringLiteral("radial-spectrum-size"), QString::number(size))) return;
+    m_radialSpectrumSize = size;
+    emit radialSpectrumSizeChanged();
 }
 
 void Backend::setEdgeSpectrumEnabled(bool enabled) {

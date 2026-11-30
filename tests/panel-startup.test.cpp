@@ -245,6 +245,7 @@ esac
         QTest::newRow("bluetooth") << QStringLiteral("bluetooth") << QStringLiteral("BluetoothPanel");
         QTest::newRow("music") << QStringLiteral("music") << QStringLiteral("MusicPlayer");
         QTest::newRow("sound") << QStringLiteral("sound") << QStringLiteral("SoundPanel");
+        QTest::newRow("radial") << QStringLiteral("radial-spectrum") << QStringLiteral("RadialSpectrum");
         QTest::newRow("keys") << QStringLiteral("key-visualizer") << QStringLiteral("KeyVisualizer");
     }
     void focusedHostsLoadOnlyTheirOwnComponent() {
@@ -304,6 +305,82 @@ esac
             window->resize(1000, 900);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->width(), 1000.0);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->height(), 900.0);
+        }
+        if (name == QLatin1String("radial-spectrum")) {
+            QTRY_VERIFY(calls().contains("cava"));
+            QCOMPARE(window->size(), QSize(280, 280));
+            QCOMPARE(window->minimumSize(), QSize(220, 220));
+            // Every corner resizes, and any size becomes the largest square inside it.
+            for (const QString &corner : {QStringLiteral("top-left"), QStringLiteral("top-right"),
+                     QStringLiteral("bottom-left"), QStringLiteral("bottom-right")}) {
+                QQuickItem *handle = nullptr;
+                for (QQuickItem *child : window->contentItem()->childItems())
+                    if (child->objectName() == QStringLiteral("panel-resize-") + corner) handle = child;
+                QVERIFY2(handle, qPrintable(corner));
+                const bool left = corner.endsWith(QLatin1String("left"));
+                QCOMPARE(handle->x(), left ? 0.0 : window->width() - handle->width());
+                QCOMPARE(handle->property("cursorShape").toInt(),
+                    int(left == corner.startsWith(QLatin1String("top"))
+                        ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor));
+            }
+            auto *rays = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-rays"));
+            QVERIFY(rays);
+            window->resize(500, 360);
+            QTRY_COMPARE(window->size(), QSize(360, 360));
+            QCOMPARE(rays->width(), 360 * 0.88);
+            QTRY_COMPARE(backend.radialSpectrumSize(), 360);
+            QCOMPARE(Backend().radialSpectrumSize(), 360);
+            // Few rays, mirrored left to right and meeting at the top and bottom.
+            QVariantList levels;
+            for (int index = 0; index < 128; ++index)
+                levels.append(index % 9 == 0 ? 0.9 : 0.1);
+            rays->setProperty("levels", levels);
+            for (int frame = 0; frame < 20; ++frame)
+                QVERIFY(QMetaObject::invokeMethod(rays, "updateRadial"));
+            const QVariantList lengths = rays->property("radialLevels").toList();
+            QCOMPARE(lengths.size(), 40);
+            for (int ray = 0; ray < 20; ++ray)
+                QVERIFY(qAbs(lengths[ray].toReal() - lengths[39 - ray].toReal()) < 0.001);
+            const auto [low, high] = std::minmax_element(lengths.begin(), lengths.end(),
+                [](const QVariant &a, const QVariant &b) { return a.toReal() < b.toReal(); });
+            QVERIFY(low->toReal() < 0.2 && high->toReal() > 0.5);
+
+            // Right-click menu: border and opacity, usable even at the smallest size.
+            window->resize(220, 220);
+            QTRY_COMPARE(window->size(), QSize(220, 220));
+            auto *card = item->findChild<QObject *>(QStringLiteral("radial-spectrum-card"));
+            auto *menu = item->findChild<QObject *>(QStringLiteral("radial-spectrum-border-menu"));
+            QVERIFY(card && menu);
+            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(150, 150));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            auto *border = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-border-toggle"));
+            auto *slider = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-opacity-slider"));
+            QVERIFY(border && slider);
+            QTest::qWait(30);
+            const QRectF inside(0, 0, 220, 220);
+            QVERIFY(inside.contains(border->mapRectToScene(border->boundingRect())));
+            QVERIFY(inside.contains(slider->mapRectToScene(slider->boundingRect())));
+            const auto borderWidth = [card]() {
+                return qvariant_cast<QObject *>(card->property("border"))->property("width").toInt();
+            };
+            const int before = borderWidth();
+            const QPoint toggle = border->mapToScene(border->boundingRect().center()).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, toggle);
+            QTRY_COMPARE(borderWidth(), 1 - before);
+            QVERIFY(Backend().cardBorderModes().contains(name));
+            const QPoint start = slider->mapToScene(QPointF(2, slider->height() / 2)).toPoint();
+            const QPoint half = slider->mapToScene(slider->boundingRect().center()).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+            QTest::mouseMove(window, half);
+            QTest::mouseMove(window, half + QPoint(1, 0));
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, half + QPoint(1, 0));
+            QTRY_VERIFY(backend.cardOpacities().contains(name));
+            const int opacity = backend.cardOpacities().value(name).toInt();
+            QVERIFY(opacity > 20 && opacity < 80);
+            QCOMPARE(qRound(card->property("color").value<QColor>().alphaF() * 100), opacity);
+            QCOMPARE(Backend().cardOpacities().value(name).toInt(), opacity);
+            QVERIFY(menu->property("visible").toBool());
+            QMetaObject::invokeMethod(menu, "close");
         }
         if (name == QLatin1String("key-visualizer")) {
             QTRY_VERIFY(backend.keyCaptureAvailable());

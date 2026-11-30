@@ -10,6 +10,9 @@ Window {
         ? "todo" : requestedPanel
     readonly property bool resizablePanel: panelName === "todo" || panelName === "note"
     readonly property bool horizontallyResizable: panelName === "key-visualizer"
+    // Square panels resize from any corner and scale as one piece.
+    readonly property bool squarePanel: panelName === "radial-spectrum"
+    readonly property int squareMinimum: 220
     readonly property Item panelItem: panelLoader.item as Item
     property bool hostInitialized: false
     readonly property int panelWidth: {
@@ -19,6 +22,7 @@ Window {
         case "clock-weather": return 624
         case "key-visualizer": return panelItem ? panelItem.implicitWidth : 180
         case "audio-spectrum": return 440
+        case "radial-spectrum": return backend.radialSpectrumSize
         case "system-status": return 528
         case "music": return 414
         case "sound": return 384
@@ -36,6 +40,7 @@ Window {
         case "weather":
         case "clock-weather":
         case "audio-spectrum": return 172
+        case "radial-spectrum": return backend.radialSpectrumSize
         case "key-visualizer": return panelItem ? panelItem.implicitHeight : 78
         case "system-status": return 195
         case "music": return 254
@@ -62,6 +67,8 @@ Window {
             return "Zhyprbola System Status"
         if (panelName === "audio-spectrum")
             return "Zhyprbola Audio Spectrum"
+        if (panelName === "radial-spectrum")
+            return "Zhyprbola Radial Spectrum"
         if (panelName === "music")
             return "Zhyprbola Music Player"
         if (panelName === "sound")
@@ -80,11 +87,13 @@ Window {
     visible: panelLoader.status === Loader.Ready
     width: panelWidth
     height: panelHeight
-    minimumWidth: horizontallyResizable && panelItem ? panelItem.minimumWidth : panelWidth
-    minimumHeight: panelHeight
+    minimumWidth: squarePanel ? squareMinimum
+        : horizontallyResizable && panelItem ? panelItem.minimumWidth : panelWidth
+    minimumHeight: squarePanel ? squareMinimum : panelHeight
     // Resizable panels keep their default size as a floor but have no ceiling.
-    maximumWidth: resizablePanel || horizontallyResizable ? 16777215 : panelWidth
-    maximumHeight: resizablePanel ? 16777215 : panelHeight
+    maximumWidth: resizablePanel || horizontallyResizable || squarePanel
+        ? 16777215 : panelWidth
+    maximumHeight: resizablePanel || squarePanel ? 16777215 : panelHeight
     // Normal windows participate in the compositor's minimize/restore animation.
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
@@ -96,6 +105,7 @@ Window {
             clock: "Clock.qml", weather: "Weather.qml",
             "clock-weather": "ClockWeather.qml", "key-visualizer": "KeyVisualizer.qml",
             "system-status": "SystemStatus.qml", "audio-spectrum": "AudioSpectrumBubble.qml",
+            "radial-spectrum": "RadialSpectrum.qml",
             music: "MusicPlayer.qml", sound: "SoundPanel.qml", todo: "Todo.qml", note: "Note.qml",
             calendar: "Calendar.qml", settings: "SettingsPanel.qml"
         }
@@ -131,6 +141,41 @@ Window {
     // A width that differs from the bound panel width came from an edge drag.
     onWidthChanged: {
         if (horizontallyResizable && width !== panelWidth) widthSaveTimer.restart()
+        followResize()
+    }
+    onHeightChanged: followResize()
+
+    // Wayland cannot lock the aspect ratio, so answer every resize with the
+    // largest square that fits; the compositor keeps the opposite corner fixed.
+    // Qt reports a new size before it reports Maximized, so a lone size change
+    // waits for the visibility; a running drag is answered within its own frame.
+    function followResize() {
+        if (!squarePanel || !hostInitialized) return
+        if (resizeIdleTimer.running) keepSquare()
+        else Qt.callLater(keepSquare)
+    }
+
+    function keepSquare() {
+        if (visibility !== Window.Windowed) return
+        resizeIdleTimer.restart()
+        const side = Math.max(squareMinimum, Math.min(width, height))
+        if (width !== side) width = side
+        if (height !== side) height = side
+        sizeSaveTimer.restart()
+    }
+
+    Timer {
+        id: resizeIdleTimer
+        interval: 400
+    }
+
+    Timer {
+        id: sizeSaveTimer
+        interval: 150
+        onTriggered: {
+            if (host.visibility === Window.Windowed)
+                backend.setRadialSpectrumSize(host.width)
+        }
     }
 
     Timer {
@@ -198,6 +243,32 @@ Window {
             acceptedButtons: Qt.LeftButton
             cursorShape: Qt.SizeHorCursor
             onPressed: host.startSystemResize(modelData)
+        }
+    }
+
+    Repeater {
+        model: host.squarePanel ? [Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
+            Qt.LeftEdge | Qt.BottomEdge, Qt.RightEdge | Qt.BottomEdge] : []
+
+        // Invisible corners, like the edge strips above.
+        MouseArea {
+            required property int modelData
+            readonly property bool atLeft: modelData & Qt.LeftEdge
+            readonly property bool atTop: modelData & Qt.TopEdge
+            objectName: "panel-resize-" + (atTop ? "top" : "bottom")
+                + (atLeft ? "-left" : "-right")
+            x: atLeft ? 0 : host.width - width
+            y: atTop ? 0 : host.height - height
+            width: 24
+            height: 24
+            z: 300
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
+            cursorShape: atLeft === atTop ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+            onPressed: {
+                resizeIdleTimer.restart()
+                host.startSystemResize(modelData)
+            }
         }
     }
 

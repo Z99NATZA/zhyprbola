@@ -560,7 +560,7 @@ private slots:
         auto *repeater = object->findChild<QQuickItem *>(
             QStringLiteral("dock-component-launcher-repeater"));
         QVERIFY(repeater);
-        QCOMPARE(repeater->property("count").toInt(), 12);
+        QCOMPARE(repeater->property("count").toInt(), 15);
         const QString keyName = QStringLiteral("dock-component-launcher-key-visualizer");
         QQuickItem *keys = nullptr;
         QQuickItem *first = nullptr;
@@ -777,7 +777,7 @@ private slots:
         QVERIFY(opaque);
         QVERIFY(supportedRepeater);
         QVERIFY(opaqueRepeater);
-        QCOMPARE(supportedRepeater->property("count").toInt(), 11);
+        QCOMPARE(supportedRepeater->property("count").toInt(), 14);
         QCOMPARE(opaqueRepeater->property("count").toInt(), 9);
         QCOMPARE(surface->property("color").value<QColor>().alpha(), 89);
         QVERIFY(!box->property("color").isValid());
@@ -816,7 +816,7 @@ private slots:
         QVERIFY(!backend.opacityEnabledComponents().contains(QStringLiteral("settings")));
         QVERIFY(backend.opacityDisabledComponents().contains(QStringLiteral("settings")));
         QTRY_COMPARE(surface->property("color").value<QColor>().alpha(), 255);
-        QTRY_COMPARE(supportedRepeater->property("count").toInt(), 10);
+        QTRY_COMPARE(supportedRepeater->property("count").toInt(), 13);
         QTRY_COMPARE(opaqueRepeater->property("count").toInt(), 10);
 
         backend.moveOpacityComponent(QStringLiteral("screenshots"), QStringLiteral("default"), {});

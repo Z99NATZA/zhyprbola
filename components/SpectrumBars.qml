@@ -41,7 +41,7 @@ Item {
     property bool wave: false
     property real waveSpacing: 48
     property var waveHeights: []
-    readonly property bool showWave: wave && orientation === SpectrumBars.Inward
+    readonly property bool showWave: wave && !radial && orientation === SpectrumBars.Inward
     // Line (Inward only): straight strokes joining the bar tips, one point per
     // bar column; shares the wave's eased heights.
     property bool line: false
@@ -49,8 +49,14 @@ Item {
     // sharp teeth instead of curves.
     property bool lineFill: false
     readonly property int lineWidth: 4
-    readonly property bool showLine: line && !showWave
+    readonly property bool showLine: line && !radial && !showWave
         && orientation === SpectrumBars.Inward
+    // Radial: sparse round-capped rays around a ring. The two halves mirror each
+    // other like the bars and meet at the top (bass) and bottom. Every length is
+    // a share of the side, so the drawing scales as one piece.
+    property bool radial: false
+    property int radialCount: 40
+    property var radialLevels: []
     // Blocks (Inward only): the bars cut into rounded blocks that fade toward the
     // tips. Columns, gap, timing and baseline match the bars, so switching style
     // keeps everything in place. Every column keeps its base block lit.
@@ -60,7 +66,7 @@ Item {
     readonly property int blockHeight: dots ? 8 : 9
     readonly property int blockGap: dots ? 6 : gap
     readonly property real blockFade: 0.44
-    readonly property bool showBlocks: blocks && !showWave && !showLine
+    readonly property bool showBlocks: blocks && !radial && !showWave && !showLine
         && orientation === SpectrumBars.Inward
     readonly property int blockRows: Math.max(1,
         Math.floor((height + blockGap) / (blockHeight + blockGap)))
@@ -111,6 +117,29 @@ Item {
             return
         litBlocks = lit
         blocksCanvas.requestPaint()
+    }
+
+    function updateRadial() {
+        const rise = easeFactor(riseDuration)
+        const fall = easeFactor(fallDuration)
+        const previous = radialLevels.length === radialCount ? radialLevels : []
+        const next = []
+        let changed = previous.length === 0
+        for (let ray = 0; ray < radialCount; ray++) {
+            // Few rays: the tallest of three neighbouring columns wins.
+            let target = 0
+            for (let part = 0; part < 3; part++)
+                target = Math.max(target, levelAt(ray * 3 + part, radialCount * 3))
+            const current = ray < previous.length ? previous[ray] : target
+            const level = current + (target - current) * (target > current ? rise : fall)
+            // Snap the tail so a quiet spectrum settles and stops repainting.
+            next.push(Math.abs(target - level) < 0.002 ? target : level)
+            changed = changed || next[ray] !== previous[ray]
+        }
+        if (!changed)
+            return
+        radialLevels = next
+        radialCanvas.requestPaint()
     }
 
     function updateWave() {
@@ -180,6 +209,8 @@ Item {
             updateWave()
         if (showBlocks)
             updateBlocks()
+        if (radial)
+            updateRadial()
         if (orientation !== SpectrumBars.Inward)
             bars.requestPaint()
     }
@@ -339,6 +370,55 @@ Item {
         }
     }
 
+    onRadialChanged: if (radial) updateRadial()
+
+    Canvas {
+        id: radialCanvas
+        objectName: "spectrum-radial"
+        anchors.fill: parent
+        visible: visualizer.radial
+
+        Connections {
+            target: visualizer
+            function onBarColorChanged() { radialCanvas.requestPaint() }
+            function onBarOpacityChanged() { radialCanvas.requestPaint() }
+        }
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            ctx.clearRect(0, 0, width, height)
+            const levels = visualizer.radialLevels
+            const side = Math.min(width, height)
+            if (levels.length === 0 || side <= 0)
+                return
+            const rayWidth = side * 0.026
+            const base = side * 0.29
+            const reach = side * 0.5 - rayWidth / 2 - base
+
+            ctx.translate(width / 2, height / 2)
+            ctx.globalAlpha = visualizer.barOpacity
+            ctx.strokeStyle = visualizer.barColor
+            ctx.lineCap = "round"
+            ctx.lineWidth = rayWidth
+            ctx.beginPath()
+            for (let ray = 0; ray < levels.length; ray++) {
+                // Half a step off the axis, starting at the bottom, clockwise.
+                const angle = Math.PI / 2 + (ray + 0.5) * 2 * Math.PI / levels.length
+                const tip = base + Math.max(0.01, reach * levels[ray])
+                ctx.moveTo(Math.cos(angle) * base, Math.sin(angle) * base)
+                ctx.lineTo(Math.cos(angle) * tip, Math.sin(angle) * tip)
+            }
+            ctx.stroke()
+
+            ctx.globalAlpha = visualizer.barOpacity * 0.55
+            ctx.lineWidth = side * 0.012
+            ctx.beginPath()
+            ctx.arc(0, 0, side * 0.26, 0, 2 * Math.PI)
+            ctx.stroke()
+        }
+    }
+
     onShowBlocksChanged: if (showBlocks) updateBlocks()
     onBlockRowsChanged: if (showBlocks) updateBlocks()
     onInwardBarCountChanged: if (showBlocks) updateBlocks()
@@ -398,12 +478,14 @@ Item {
         id: inwardBars
         anchors.fill: parent
         visible: visualizer.orientation === SpectrumBars.Inward
-            && !visualizer.showWave && !visualizer.showLine && !visualizer.showBlocks
+            && !visualizer.radial && !visualizer.showWave && !visualizer.showLine
+            && !visualizer.showBlocks
         opacity: visualizer.barOpacity
 
         Repeater {
             // No bar delegates (and their per-frame bindings) while a canvas style shows.
-            model: visualizer.showWave || visualizer.showLine || visualizer.showBlocks ? 0 : visualizer.inwardBarCount
+            model: visualizer.radial || visualizer.showWave || visualizer.showLine
+                || visualizer.showBlocks ? 0 : visualizer.inwardBarCount
 
             delegate: Item {
                 id: bar

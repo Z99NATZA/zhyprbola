@@ -1185,6 +1185,8 @@ test('Key Visualizer defaults to Quick and respects saved placement', () => {
     const {dock, context} = fixture();
     const fresh = dock._readDockComponents();
     assert.equal(fresh.quick.includes('key-visualizer'), true);
+    assert.equal(fresh.quick.includes('radial-spectrum'), true);
+    assert.equal(fresh.visible.includes('radial-spectrum'), false);
     context.TextDecoder = TextDecoder;
     context.GLib.file_get_contents = () => [true,
         new TextEncoder().encode(JSON.stringify({visible: ['key-visualizer'],
@@ -1192,6 +1194,7 @@ test('Key Visualizer defaults to Quick and respects saved placement', () => {
     const saved = dock._readDockComponents();
     assert.equal(saved.visible.includes('key-visualizer'), true);
     assert.equal(saved.quick.includes('key-visualizer'), false);
+    assert.equal(saved.quick.includes('radial-spectrum'), true, 'older layouts gain it in Quick');
 });
 
 test('Date and Time default to dock and migrate old Quick placement', () => {

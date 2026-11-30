@@ -139,7 +139,7 @@ Item {
             "audio-spectrum": "Spectrum", music: "Music", sound: "Sound",
             brightness: "Brightness", battery: "Battery", todo: "Tasks", note: "Note", calendar: "Calendar",
             "input-source": "Language", power: "Power", components: "Quick menu",
-            "key-visualizer": "Keys"}
+            "key-visualizer": "Keys", "radial-spectrum": "Radial"}
         return labels[key] || key
     }
 

@@ -21,7 +21,8 @@ QStringList opacityComponentKeys() {
     return {QStringLiteral("date-display"), QStringLiteral("time-display"),
         QStringLiteral("settings"), QStringLiteral("bluetooth"), QStringLiteral("wifi"),
         QStringLiteral("clock"), QStringLiteral("weather"), QStringLiteral("system-status"),
-        QStringLiteral("audio-spectrum"), QStringLiteral("music"), QStringLiteral("sound"),
+        QStringLiteral("audio-spectrum"), QStringLiteral("radial-spectrum"),
+        QStringLiteral("music"), QStringLiteral("sound"),
         QStringLiteral("brightness"), QStringLiteral("battery"), QStringLiteral("todo"),
         QStringLiteral("calendar"), QStringLiteral("input-source"), QStringLiteral("power"),
         QStringLiteral("components"), QStringLiteral("key-visualizer"),
@@ -33,7 +34,8 @@ QPair<QStringList, QStringList> validatedOpacityComponents(const QJsonObject &sa
     const QStringList defaults = {QStringLiteral("settings"), QStringLiteral("bluetooth"),
         QStringLiteral("wifi"), QStringLiteral("clock"), QStringLiteral("weather"),
         QStringLiteral("key-visualizer"), QStringLiteral("system-status"),
-        QStringLiteral("audio-spectrum"), QStringLiteral("music"), QStringLiteral("todo"),
+        QStringLiteral("audio-spectrum"), QStringLiteral("radial-spectrum"),
+        QStringLiteral("music"), QStringLiteral("todo"),
         QStringLiteral("calendar"), QStringLiteral("screenshots")};
     QStringList enabled;
     QStringList disabled;

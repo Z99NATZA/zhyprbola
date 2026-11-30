@@ -66,6 +66,7 @@ const DOCK_COMPONENTS = [
     ['input-source', 'Input Source'],
     ['power', 'Power'],
     ['components', 'Components'],
+    ['radial-spectrum', 'Radial Spectrum'],
 ];
 const INLINE_DOCK_COMPONENTS = ['workspaces', 'date-display', 'time-display', 'key-count'];
 const WORKSPACE_PAGER = Object.freeze({cellSize: 16, activeExtra: 12, dotSize: 6});
@@ -112,6 +113,7 @@ const PANEL_TITLES = Object.freeze({
     'key-visualizer': 'Zhyprbola Key Visualizer',
     'system-status': 'Zhyprbola System Status',
     'audio-spectrum': 'Zhyprbola Audio Spectrum',
+    'radial-spectrum': 'Zhyprbola Radial Spectrum',
     music: 'Zhyprbola Music Player',
     sound: 'Zhyprbola Sound',
     battery: 'Zhyprbola Battery',
@@ -1439,7 +1441,7 @@ export default class ZhyprbolaExtension extends Extension {
                 if (!visible.includes(name) && !hidden.includes(name) &&
                     !quick.includes(name) && !INLINE_DOCK_COMPONENTS.includes(name))
                     (name === 'sound' || name === 'brightness' || name === 'battery'
-                        || name === 'key-visualizer'
+                        || name === 'key-visualizer' || name === 'radial-spectrum'
                         ? quick : visible).push(name);
             }
             for (const name of ['key-count', 'time-display', 'date-display', 'workspaces']) {
@@ -1450,8 +1452,9 @@ export default class ZhyprbolaExtension extends Extension {
         } catch (_) {
             return {visible: defaults.filter(name =>
                 name !== 'sound' && name !== 'brightness' && name !== 'battery'
-                    && name !== 'key-visualizer'),
-                hidden: [], quick: ['sound', 'brightness', 'battery', 'key-visualizer']};
+                    && name !== 'key-visualizer' && name !== 'radial-spectrum'),
+                hidden: [], quick: ['sound', 'brightness', 'battery', 'key-visualizer',
+                    'radial-spectrum']};
         }
     }
 

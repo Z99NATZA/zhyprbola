@@ -159,6 +159,17 @@ cava with noise_reduction 30 (cava's default is 77) and quick rise/fall
 (30/70 ms) so it follows the beat.
 ```
 
+## Radial Spectrum
+
+```text
+Square card with 40 rays around a ring (panel name radial-spectrum; Quick menu by
+default). The halves mirror left to right and meet at the top and bottom, with
+the edge spectrum's peak focus and timing.
+Drag any corner to resize: the card stays square and everything scales with it
+(220 px minimum, 280 px default). The size is remembered.
+Right-click: Border show|hide and the card's own Opacity, as on Weather.
+```
+
 ## Tasks
 
 ```text
@@ -289,7 +300,7 @@ make dock                         # Build, install, and enable the dock
 ./scripts/run-panel settings
 make check                        # QML lint; existing warnings may be printed
 
-# Other panel names: clock, weather, system-status, audio-spectrum, sound,
+# Other panel names: clock, weather, system-status, audio-spectrum, radial-spectrum, sound,
 # tasks, note, calendar, music, screenshots
 ```
 
@@ -324,6 +335,7 @@ use-wallpaper                 wallpaper toggle
 tasks.json                    checklist
 task-vim-enabled              task Vim keyboard mode (default false)
 key-visualizer                appearance JSON
+radial-spectrum-size          card side in px (default 280)
 
 Key JSON: fontSize, paddingX, paddingY, width, alignment (old maxWidth migrates to width).
 Padding accepts sm/md/lg; legacy padding fills axes not saved separately.
