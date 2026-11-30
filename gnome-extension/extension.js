@@ -230,6 +230,12 @@ export default class ZhyprbolaExtension extends Extension {
             GLib.get_user_config_dir(), 'zhyprbola', 'edge-spectrum-enabled']);
         this._edgePositionPath = GLib.build_filenamev([
             GLib.get_user_config_dir(), 'zhyprbola', 'edge-spectrum-position']);
+        this._edgeSizePath = GLib.build_filenamev([
+            GLib.get_user_config_dir(), 'zhyprbola', 'edge-spectrum-size']);
+        this._edgeAbovePath = GLib.build_filenamev([
+            GLib.get_user_config_dir(), 'zhyprbola', 'edge-spectrum-above']);
+        this._edgeStickyPath = GLib.build_filenamev([
+            GLib.get_user_config_dir(), 'zhyprbola', 'edge-spectrum-sticky']);
         this._dockGroupsPath = GLib.build_filenamev([
             GLib.get_user_config_dir(), 'zhyprbola', 'dock-groups']);
         this._dockGroupOrderPath = GLib.build_filenamev([
@@ -308,6 +314,7 @@ export default class ZhyprbolaExtension extends Extension {
         this._watchSettings();
         this._startPanelRequestPolling();
         this._startEdgeSpectrum();
+        this._watchEdgeMenu();
 
         this._appSystem.connectObject('app-state-changed',
             () => this._queueAppRefresh(), this);
@@ -401,6 +408,7 @@ export default class ZhyprbolaExtension extends Extension {
             GLib.source_remove(this._settingsPlacementId);
             this._settingsPlacementId = 0;
         }
+        this._unwatchEdgeMenu();
         this._stopEdgeSpectrum();
         if (this._settingsSyncId) {
             GLib.source_remove(this._settingsSyncId);
@@ -2050,8 +2058,13 @@ export default class ZhyprbolaExtension extends Extension {
                 } catch (error) {
                     logError(error, 'Failed to wait for edge spectrum');
                 }
-                if (this._edgeProcess === process)
+                if (this._edgeProcess === process) {
                     this._edgeProcess = null;
+                    // A clean exit is Close in the window menu; stops and
+                    // crashes end by signal and leave the setting alone.
+                    if (source.get_if_exited() && source.get_exit_status() === 0)
+                        this._writeEdgeSetting(this._edgeEnabledPath, false);
+                }
             });
         } catch (error) {
             logError(error, 'Failed to open edge spectrum');
@@ -2059,6 +2072,9 @@ export default class ZhyprbolaExtension extends Extension {
     }
 
     _stopEdgeSpectrum() {
+        if (this._edgeSignals)
+            this._edgeWindow?.disconnectObject(this._edgeSignals);
+        this._edgeSignals = null;
         this._edgeWindow = null;
         if (this._edgePlacementId) {
             GLib.source_remove(this._edgePlacementId);
@@ -2084,10 +2100,30 @@ export default class ZhyprbolaExtension extends Extension {
             const monitor = Main.layoutManager.primaryMonitor;
             if (actor?.mapped && frame?.width > 0 && frame?.height > 0 && monitor) {
                 this._edgeWindow = window;
-                window.connectObject('unmanaged', () => {
-                    if (this._edgeWindow === window)
-                        this._edgeWindow = null;
-                }, this);
+                // Wayland ignores Qt's stays-on-top hint; only the Shell can set it.
+                if (this._readEdgeSetting(this._edgeAbovePath, true))
+                    window.make_above();
+                if (this._readEdgeSetting(this._edgeStickyPath, false))
+                    window.stick();
+                // Remember what the window menu changes. Unmanaging clears the
+                // workspace state, which must not be saved as a choice.
+                // Own owner: dropping these must not drop the Key Visualizer watch.
+                const signals = this._edgeSignals = {};
+                window.connectObject(
+                    'notify::above', () => this._writeEdgeSetting(
+                        this._edgeAbovePath, window.is_above()),
+                    'notify::on-all-workspaces', () => this._writeEdgeSetting(
+                        this._edgeStickyPath, window.is_on_all_workspaces()),
+                    'notify::minimized', () => {
+                        // Hide has no launcher to restore from: turn it off instead.
+                        if (window.minimized)
+                            this._writeEdgeSetting(this._edgeEnabledPath, false);
+                    },
+                    'unmanaging', () => {
+                        window.disconnectObject(signals);
+                        if (this._edgeWindow === window)
+                            this._edgeWindow = null;
+                    }, signals);
                 this._layoutEdgeSpectrum();
                 this._edgePlacementId = 0;
                 return GLib.SOURCE_REMOVE;
@@ -2098,6 +2134,107 @@ export default class ZhyprbolaExtension extends Extension {
             }
             return GLib.SOURCE_CONTINUE;
         });
+    }
+
+    _readEdgeSetting(path, fallback) {
+        try {
+            const [, contents] = GLib.file_get_contents(path);
+            const value = new TextDecoder().decode(contents).trim();
+            return value === 'true' || (value !== 'false' && fallback);
+        } catch (_) {
+            return fallback;
+        }
+    }
+
+    _writeEdgeSetting(path, value) {
+        try {
+            GLib.file_set_contents(path, `${value}\n`);
+        } catch (error) {
+            logError(error, 'Failed to save edge spectrum setting');
+        }
+    }
+
+    // The strip lets every click through, so the Shell never sees a click on
+    // it. Catch the window-menu click where it lands instead: on the window
+    // underneath, or on the desktop.
+    _watchEdgeMenu() {
+        const manager = Main.wm._windowMenuManager;
+        const original = manager?.showWindowMenuForWindow;
+        if (!original)
+            return;
+        const replacement = (window, type, rect) => {
+            const [x, y, state] = global.get_pointer();
+            const target = this._edgeMenuHit(x, y, state, window)
+                ? this._edgeWindow : window;
+            return original.call(manager, target, type, rect);
+        };
+        manager.showWindowMenuForWindow = replacement;
+        this._edgeMenuOverride = {manager, replacement};
+        this._edgeMenuStageId = global.stage.connect('captured-event', (_stage, event) => {
+            if (event.type() !== Clutter.EventType.BUTTON_PRESS ||
+                event.get_button() !== Meta.prefs_get_mouse_button_menu() ||
+                Main.actionMode !== Shell.ActionMode.NORMAL ||
+                !(global.stage.get_event_actor(event) instanceof Meta.BackgroundActor))
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            if (!this._edgeMenuHit(x, y, event.get_state()))
+                return Clutter.EVENT_PROPAGATE;
+            original.call(manager, this._edgeWindow, Meta.WindowMenuType.WM,
+                {x, y, width: 0, height: 0});
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _unwatchEdgeMenu() {
+        const {manager, replacement} = this._edgeMenuOverride ?? {};
+        // Deleting the own property uncovers the prototype's method again.
+        if (manager && manager.showWindowMenuForWindow === replacement)
+            delete manager.showWindowMenuForWindow;
+        this._edgeMenuOverride = null;
+        if (this._edgeMenuStageId) {
+            global.stage.disconnect(this._edgeMenuStageId);
+            this._edgeMenuStageId = 0;
+        }
+    }
+
+    _edgeMenuHit(x, y, state, below = null) {
+        const window = this._edgeWindow;
+        if (!window || window === below || window.minimized ||
+            !window.located_on_workspace(global.workspace_manager.get_active_workspace()))
+            return false;
+        // Title bars and the keyboard open the same menu without the modifier.
+        const mods = Meta.prefs_get_mouse_button_mods();
+        const mask = (mods & Clutter.ModifierType.SUPER_MASK ? Clutter.ModifierType.MOD4_MASK : 0) |
+            (mods & ~Clutter.ModifierType.SUPER_MASK);
+        if (!mask || (state & mask) !== mask)
+            return false;
+        // Only the bars count; the rest of the window is always empty.
+        const frame = window.get_frame_rect();
+        const length = this._readEdgeBarLength();
+        let {x: left, y: top, width, height} = frame;
+        if (this._edgePosition === DockPosition.LEFT || this._edgePosition === DockPosition.RIGHT) {
+            if (this._edgePosition === DockPosition.RIGHT)
+                left += width - length;
+            width = length;
+        } else {
+            if (this._edgePosition === DockPosition.BOTTOM)
+                top += height - length;
+            height = length;
+        }
+        if (x < left || x >= left + width || y < top || y >= top + height)
+            return false;
+        // A window covering the strip keeps its own menu.
+        return !below ||
+            global.display.sort_windows_by_stacking([window, below])[1] === window;
+    }
+
+    _readEdgeBarLength() {
+        try {
+            const [, contents] = GLib.file_get_contents(this._edgeSizePath);
+            return {sm: 54, md: 108}[new TextDecoder().decode(contents).trim()] ?? 161;
+        } catch (_) {
+            return 161;
+        }
     }
 
     _layoutEdgeSpectrum() {

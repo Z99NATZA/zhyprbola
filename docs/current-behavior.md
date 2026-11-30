@@ -141,6 +141,12 @@ Bar length: sm (54 px), md (108 px), lg (161 px; original default).
 Style: bars (default) or wave (one gap-free filled shape; neighbouring bars merge
 about every 48 px and join with smooth curves). Saved as edge-spectrum-style.
 Changes apply live and persist. Bar width, spacing, and the edge baseline stay fixed.
+The edge spectrum stays above other windows by default and lets clicks pass through.
+The extension raises it because Wayland ignores Qt's stays-on-top hint.
+Super+right-click on the bar area opens the GNOME window menu (the extension
+catches it because the strip itself receives no clicks). Always on Top and Always
+on Visible Workspace are remembered in edge-spectrum-above and
+edge-spectrum-sticky. Hide and Close turn the edge spectrum off in Settings.
 Bars move only where a bin rises above the recent average (~200 ms running
 mean), so the strip bounces at a few points. The music player and spectrum
 bubble bars work the same way (sensitivity 2.6 and 1.8). Every spectrum runs

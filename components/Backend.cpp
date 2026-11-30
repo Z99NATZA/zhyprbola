@@ -1620,7 +1620,8 @@ const QStringList edgeSpectrumSizes = {QStringLiteral("sm"), QStringLiteral("md"
 const QStringList edgeSpectrumStyles = {QStringLiteral("bars"), QStringLiteral("wave")};
 }
 
-// Size and style are watched files so a running edge strip follows Settings live.
+// Size, style and the switch are watched files so a running edge strip follows
+// Settings live, and Settings follows the strip's window menu.
 void Backend::refreshEdgeSpectrumLook() {
     const auto read = [this](const QString &name, const QStringList &allowed,
         const QString &fallback) {
@@ -1641,7 +1642,13 @@ void Backend::refreshEdgeSpectrumLook() {
         QStringLiteral("lg"));
     const QString style = read(QStringLiteral("edge-spectrum-style"), edgeSpectrumStyles,
         QStringLiteral("bars"));
-    if (size == m_edgeSpectrumSize && style == m_edgeSpectrumStyle) return;
+    // The dock turns the strip off when its window menu hides or closes it.
+    const bool enabled = read(QStringLiteral("edge-spectrum-enabled"),
+        {QStringLiteral("true"), QStringLiteral("false")}, QStringLiteral("false"))
+        == QLatin1String("true");
+    if (size == m_edgeSpectrumSize && style == m_edgeSpectrumStyle
+        && enabled == m_edgeSpectrumEnabled) return;
+    m_edgeSpectrumEnabled = enabled;
     m_edgeSpectrumSize = size;
     m_edgeSpectrumStyle = style;
     emit edgeSpectrumSettingsChanged();

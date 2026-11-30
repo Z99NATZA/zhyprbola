@@ -19,6 +19,13 @@ Window {
     visible: true
     width: vertical ? stripSize : screenWidth
     height: vertical ? screenHeight : stripSize
+    // A fixed size leaves Maximize and Resize disabled in the window menu.
+    minimumWidth: width
+    maximumWidth: width
+    minimumHeight: height
+    maximumHeight: height
+    // Tool windows do not end the app when closed.
+    onClosing: Qt.quit()
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
     color: "transparent"

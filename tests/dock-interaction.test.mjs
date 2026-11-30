@@ -2215,3 +2215,144 @@ test('switching workspace pins a Key Visualizer missed at creation', () => {
     context.global.workspace_manager.emit('active-workspace-changed');
     assert.equal(keys.sticky, true);
 });
+
+test('edge spectrum stays above other windows once it is mapped', () => {
+    const {dock, context} = fixture();
+    let poll = null;
+    Object.assign(context.GLib, {SOURCE_CONTINUE: true, PRIORITY_DEFAULT: 0,
+        timeout_add: (_priority, _interval, callback) => { poll = callback; return 1; }});
+    const calls = [];
+    const edgeWindow = (title, pid) => ({
+        actor: {mapped: false}, get_title: () => title, get_pid: () => pid,
+        get_frame_rect: () => ({x: 0, y: 0, width: 400, height: 161}),
+        get_compositor_private() { return this.actor; },
+        connectObject() {}, make_above() { calls.push(pid); },
+    });
+    const editor = edgeWindow('Editor', 41);
+    const edge = edgeWindow('Zhyprbola Edge Spectrum', 42);
+    editor.actor.mapped = true;
+    context.global.display.list_all_windows = () => [editor, edge];
+
+    dock._placeEdgeSpectrum({get_identifier: () => '42', get_if_exited: () => false});
+    assert.equal(poll(), true);
+    assert.deepEqual(calls, []);
+    edge.actor.mapped = true;
+    assert.equal(poll(), false);
+    assert.deepEqual(calls, [42]);
+    assert.equal(dock._edgeWindow, edge);
+});
+
+function edgeMenuFixture() {
+    const setup = fixture();
+    const {dock, context} = setup;
+    const SUPER = 1 << 26, MOD4 = 64;
+    const workspace = {};
+    class BackgroundActor {}
+    const edge = {name: 'edge', minimized: false, located_on_workspace: ws => ws === workspace,
+        get_frame_rect: () => ({x: 0, y: 32, width: 400, height: 161})};
+    const editor = {name: 'editor'};
+    let pointer = [100, 80, MOD4];
+    const setup2 = {edge, editor, stacking: [editor, edge], shown: [], handler: null, target: null,
+        point: (x, y, state = MOD4) => { pointer = [x, y, state]; }};
+    const manager = Object.create({showWindowMenuForWindow(window) { setup2.shown.push(window.name); }});
+    context.Main.wm._windowMenuManager = manager;
+    context.Main.actionMode = 1;
+    context.TextDecoder = TextDecoder;
+    context.GLib.file_get_contents = () => [true, new TextEncoder().encode('md\n')];
+    Object.assign(context.Clutter, {EVENT_STOP: true, EVENT_PROPAGATE: false,
+        EventType: {BUTTON_PRESS: 1}, ModifierType: {SUPER_MASK: SUPER, MOD4_MASK: MOD4}});
+    Object.assign(context.Meta, {BackgroundActor, WindowMenuType: {WM: 0},
+        prefs_get_mouse_button_mods: () => SUPER, prefs_get_mouse_button_menu: () => 3});
+    Object.assign(context.global, {
+        get_pointer: () => pointer,
+        workspace_manager: {get_active_workspace: () => workspace},
+        stage: {connect: (_name, callback) => { setup2.handler = callback; return 7; },
+            disconnect: id => { setup2.disconnected = id; },
+            get_event_actor: () => setup2.target},
+    });
+    context.global.display.sort_windows_by_stacking = windows =>
+        setup2.stacking.filter(window => windows.includes(window));
+    dock._edgeWindow = edge;
+    dock._edgePosition = 'top';
+    dock._watchEdgeMenu();
+    setup2.target = new BackgroundActor();
+    const press = (button = 3) => setup2.handler(null, {type: () => 1, get_button: () => button,
+        get_coords: () => pointer.slice(0, 2), get_state: () => pointer[2]});
+    return Object.assign(setup2, {dock, manager, press, context,
+        menuFor: window => { setup2.shown = []; manager.showWindowMenuForWindow(window, 0, {});
+            return setup2.shown[0]; }});
+}
+
+test('Super+right-click on the edge spectrum bars opens its window menu', () => {
+    const f = edgeMenuFixture();
+    assert.equal(f.menuFor(f.editor), 'edge');
+    f.point(100, 32 + 108);
+    assert.equal(f.menuFor(f.editor), 'editor', 'past the visible bar length');
+    f.point(100, 80, 0);
+    assert.equal(f.menuFor(f.editor), 'editor', 'title bar click without the modifier');
+    f.point(100, 80);
+    f.stacking = [f.edge, f.editor];
+    assert.equal(f.menuFor(f.editor), 'editor', 'a window covering the strip');
+    f.stacking = [f.editor, f.edge];
+    f.dock._edgePosition = 'bottom';
+    assert.equal(f.menuFor(f.editor), 'editor', 'empty part of a bottom strip');
+    f.point(100, 180);
+    assert.equal(f.menuFor(f.editor), 'edge');
+    f.edge.minimized = true;
+    assert.equal(f.menuFor(f.editor), 'editor');
+});
+
+test('edge spectrum menu also opens over the bare desktop and is removed on disable', () => {
+    const f = edgeMenuFixture();
+    assert.equal(f.press(), true);
+    assert.deepEqual(f.shown, ['edge']);
+    assert.equal(f.press(1), false, 'left click passes through');
+    f.point(100, 80, 0);
+    assert.equal(f.press(), false, 'plain right click keeps the desktop menu');
+    f.point(100, 80);
+    f.target = {};
+    assert.equal(f.press(), false, 'dock and panel keep their clicks');
+    f.dock._unwatchEdgeMenu();
+    assert.equal(f.disconnected, 7);
+    assert.equal(Object.hasOwn(f.manager, 'showWindowMenuForWindow'), false);
+    assert.equal(f.menuFor(f.editor), 'editor');
+});
+
+test('edge spectrum remembers window menu choices and Hide turns it off', () => {
+    const {dock, context} = fixture();
+    const files = new Map([['above', 'false'], ['sticky', 'true']]);
+    Object.assign(dock, {_edgeAbovePath: 'above', _edgeStickyPath: 'sticky',
+        _edgeEnabledPath: 'enabled'});
+    let poll = null;
+    context.TextDecoder = TextDecoder;
+    Object.assign(context.GLib, {SOURCE_CONTINUE: true, PRIORITY_DEFAULT: 0,
+        timeout_add: (_priority, _interval, callback) => { poll = callback; return 1; },
+        file_get_contents: path => [true, new TextEncoder().encode(files.get(path))],
+        file_set_contents: (path, value) => files.set(path, value.trim())});
+    const signals = new Map();
+    const window = {above: false, sticky: false, minimized: false,
+        get_title: () => 'Zhyprbola Edge Spectrum', get_pid: () => 42,
+        get_frame_rect: () => ({x: 0, y: 0, width: 400, height: 161}),
+        get_compositor_private: () => ({mapped: true}),
+        is_above() { return this.above; }, is_on_all_workspaces() { return this.sticky; },
+        make_above() { this.above = true; }, stick() { this.sticky = true; },
+        connectObject(...args) {
+            for (let i = 0; i < args.length - 1; i += 2) signals.set(args[i], args[i + 1]);
+        },
+        disconnectObject() { signals.clear(); }};
+    context.global.display.list_all_windows = () => [window];
+    dock._placeEdgeSpectrum({get_identifier: () => '42', get_if_exited: () => false});
+    poll();
+    assert.deepEqual([window.above, window.sticky], [false, true]);
+    window.above = true;
+    signals.get('notify::above')();
+    window.sticky = false;
+    signals.get('notify::on-all-workspaces')();
+    assert.deepEqual([files.get('above'), files.get('sticky')], ['true', 'false']);
+    window.minimized = true;
+    signals.get('notify::minimized')();
+    assert.equal(files.get('enabled'), 'false');
+    signals.get('unmanaging')();
+    assert.equal(signals.size, 0);
+    assert.equal(dock._edgeWindow, null);
+});

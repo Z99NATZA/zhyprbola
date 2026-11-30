@@ -268,6 +268,11 @@ private slots:
         Backend settings;
         Backend observer;
         QCOMPARE(settings.edgeSpectrumSize(), QStringLiteral("lg"));
+        // Settings follows the switch when the strip's window menu turns it off.
+        settings.setEdgeSpectrumEnabled(true);
+        QTRY_VERIFY(observer.edgeSpectrumEnabled());
+        settings.setEdgeSpectrumEnabled(false);
+        QTRY_VERIFY(!observer.edgeSpectrumEnabled());
 
         QQmlEngine engine;
         engine.rootContext()->setContextProperty(QStringLiteral("backend"), &observer);
