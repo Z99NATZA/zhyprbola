@@ -55,12 +55,15 @@ Item {
     // tips. Columns, gap, timing and baseline match the bars, so switching style
     // keeps everything in place. Every column keeps its base block lit.
     property bool blocks: false
-    readonly property int blockHeight: 9
+    // dots draws the blocks as circles centered on the same columns.
+    property bool dots: false
+    readonly property int blockHeight: dots ? 8 : 9
+    readonly property int blockGap: dots ? 6 : gap
     readonly property real blockFade: 0.44
     readonly property bool showBlocks: blocks && !showWave && !showLine
         && orientation === SpectrumBars.Inward
     readonly property int blockRows: Math.max(1,
-        Math.floor((height + gap) / (blockHeight + gap)))
+        Math.floor((height + blockGap) / (blockHeight + blockGap)))
     property var blockHeights: []
     property var litBlocks: []
     readonly property int inwardBarCount: Math.max(2, barCount - barCount % 2)
@@ -350,6 +353,7 @@ Item {
             target: visualizer
             function onBarColorChanged() { blocksCanvas.requestPaint() }
             function onBarOpacityChanged() { blocksCanvas.requestPaint() }
+            function onDotsChanged() { blocksCanvas.requestPaint() }
         }
 
         onPaint: {
@@ -358,7 +362,7 @@ Item {
             ctx.clearRect(0, 0, width, height)
             const lit = visualizer.litBlocks
             const stepX = visualizer.inwardBarWidth + visualizer.gap
-            const stepY = visualizer.blockHeight + visualizer.gap
+            const stepY = visualizer.blockHeight + visualizer.blockGap
             // Whole pixels keep the block edges crisp.
             const left = column => Math.round(column * stepX)
             const blockWidth = Math.max(1,
@@ -375,6 +379,12 @@ Item {
                 for (let column = 0; column < lit.length; column++) {
                     if (row >= lit[column])
                         continue
+                    if (visualizer.dots) {
+                        const size = visualizer.blockHeight
+                        ctx.ellipse(left(column) + Math.round((blockWidth - size) / 2), y,
+                            size, size)
+                        continue
+                    }
                     ctx.roundedRect(left(column), y, blockWidth, visualizer.blockHeight, 3, 3)
                     if (row === 0 && visualizer.flatBaseline)
                         ctx.rect(left(column), height - 3, blockWidth, 3)

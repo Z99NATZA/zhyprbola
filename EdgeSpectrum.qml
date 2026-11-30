@@ -60,7 +60,8 @@ Window {
             wave: backend.edgeSpectrumStyle === "wave"
             line: backend.edgeSpectrumStyle === "line" || lineFill
             lineFill: backend.edgeSpectrumStyle === "fill"
-            blocks: backend.edgeSpectrumStyle === "blocks"
+            blocks: backend.edgeSpectrumStyle === "blocks" || dots
+            dots: backend.edgeSpectrumStyle === "dots"
             barColor: Theme.accent
             barOpacity: 0.9
         }

@@ -142,7 +142,8 @@ Style: bars (default) or wave (one gap-free filled shape; neighbouring bars merg
 about every 48 px and join with smooth curves), blocks (the bars cut into
 rounded blocks that fade toward the tips, on the same columns, gap and baseline;
 the base block always stays lit), line (4 px straight strokes joining the bar tips),
-or fill (the same points as one solid accent shape with sharp teeth).
+fill (the same points as one solid accent shape with sharp teeth), or dots (8 px
+circles on the bar columns that fade and stay lit at the base like blocks).
 Saved as edge-spectrum-style.
 Changes apply live and persist. Bar width, spacing, and the edge baseline stay fixed.
 The edge spectrum stays above other windows by default and lets clicks pass through.

@@ -386,6 +386,19 @@ private slots:
             QVERIFY(high > rows / 2 && high <= rows);
             QVERIFY(lit.first() == lit.last());
         }
+        // Dots share the block columns with their own row pitch.
+        QVERIFY(!bars->property("dots").toBool());
+        settings.setEdgeSpectrumStyle(QStringLiteral("dots"));
+        QTRY_VERIFY(bars->property("dots").toBool());
+        QVERIFY(blocks->isVisible());
+        QCOMPARE(Backend().edgeSpectrumStyle(), QStringLiteral("dots"));
+        for (const auto &[size, rows] : {std::pair{QStringLiteral("sm"), 4},
+                 std::pair{QStringLiteral("md"), 8}, std::pair{QStringLiteral("lg"), 11}}) {
+            settings.setEdgeSpectrumSize(size);
+            QTRY_COMPARE(bars->property("blockRows").toInt(), rows);
+            for (const QVariant &value : bars->property("litBlocks").toList())
+                QVERIFY(value.toInt() >= 1 && value.toInt() <= rows);
+        }
         settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
         QTRY_VERIFY(!blocks->isVisible());
 
@@ -462,7 +475,7 @@ private slots:
         QCOMPARE(backend.edgeSpectrumStyle(), QStringLiteral("bars"));
         for (const QString &style : {QStringLiteral("wave"), QStringLiteral("blocks"),
                  QStringLiteral("line"), QStringLiteral("fill"),
-                 QStringLiteral("bars")}) {
+                 QStringLiteral("dots"), QStringLiteral("bars")}) {
             auto *choice = findItem(item, QStringLiteral("spectrum-style-") + style);
             QVERIFY(choice);
             QVERIFY(choice->isVisible());

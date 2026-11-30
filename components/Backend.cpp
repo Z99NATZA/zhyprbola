@@ -1618,7 +1618,8 @@ namespace {
 const QStringList edgeSpectrumSizes = {QStringLiteral("sm"), QStringLiteral("md"),
     QStringLiteral("lg")};
 const QStringList edgeSpectrumStyles = {QStringLiteral("bars"), QStringLiteral("wave"),
-    QStringLiteral("blocks"), QStringLiteral("line"), QStringLiteral("fill")};
+    QStringLiteral("blocks"), QStringLiteral("line"), QStringLiteral("fill"),
+    QStringLiteral("dots")};
 }
 
 // Size, style and the switch are watched files so a running edge strip follows

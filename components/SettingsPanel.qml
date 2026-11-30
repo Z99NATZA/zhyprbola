@@ -1844,8 +1844,8 @@ Item {
                 }
             }
 
-            // Style: bars, one gap-free wave, columns of blocks, a line, or a
-            // solid shape with sharp teeth.
+            // Style: bars, one gap-free wave, columns of blocks, a line, a
+            // solid shape with sharp teeth, or columns of dots.
             Grid {
                 width: parent.width
                 columns: 3
@@ -1853,7 +1853,7 @@ Item {
                 rowSpacing: parent.spacing
 
                 Repeater {
-                    model: ["bars", "wave", "blocks", "line", "fill"]
+                    model: ["bars", "wave", "blocks", "line", "fill", "dots"]
 
                     delegate: Rectangle {
                         id: spectrumStyleChoice
