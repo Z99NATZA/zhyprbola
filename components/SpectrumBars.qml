@@ -45,6 +45,9 @@ Item {
     // Line (Inward only): straight strokes joining the bar tips, one point per
     // bar column; shares the wave's eased heights.
     property bool line: false
+    // lineFill turns it into a mountain: a faint area from the line to the edge.
+    property bool lineFill: false
+    readonly property real lineFillOpacity: 0.25
     readonly property int lineWidth: 4
     readonly property bool showLine: line && !showWave
         && orientation === SpectrumBars.Inward
@@ -286,6 +289,13 @@ Item {
         objectName: "spectrum-line"
         anchors.fill: parent
         visible: visualizer.showLine
+        // On the item, so the line over the area stays one even color.
+        opacity: visualizer.barOpacity
+
+        Connections {
+            target: visualizer
+            function onLineFillChanged() { lineCanvas.requestPaint() }
+        }
 
         onPaint: {
             const ctx = getContext("2d")
@@ -300,12 +310,12 @@ Item {
             const pointY = index => Math.max(inset,
                 height - Math.max(inset, heights[index]))
 
-            ctx.globalAlpha = visualizer.barOpacity
+            ctx.fillStyle = visualizer.barColor
             ctx.strokeStyle = visualizer.barColor
             ctx.lineWidth = visualizer.lineWidth
             ctx.lineJoin = "round"
-            ctx.beginPath()
             // Start and end level past the sides so the line spans the edge.
+            ctx.beginPath()
             ctx.moveTo(-inset, pointY(0))
             // The mirrored middle columns are equal: one point keeps the peak sharp.
             const middle = heights.length / 2
@@ -317,6 +327,15 @@ Item {
             }
             ctx.lineTo(width + inset, pointY(heights.length - 1))
             ctx.stroke()
+            if (!visualizer.lineFill)
+                return
+            // Same path, closed along the edge; painted behind the line.
+            ctx.lineTo(width + inset, height)
+            ctx.lineTo(-inset, height)
+            ctx.closePath()
+            ctx.globalCompositeOperation = "destination-over"
+            ctx.globalAlpha = visualizer.lineFillOpacity
+            ctx.fill()
         }
     }
 

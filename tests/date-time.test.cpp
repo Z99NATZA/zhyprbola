@@ -406,6 +406,11 @@ private slots:
         }
         QCOMPARE(lineMin, minimum);
         QVERIFY(lineMax > minimum + (bars->height() - minimum) * 0.5);
+        QVERIFY(!bars->property("lineFill").toBool());
+        settings.setEdgeSpectrumStyle(QStringLiteral("fill"));
+        QTRY_VERIFY(bars->property("lineFill").toBool());
+        QVERIFY(line->isVisible() && !wave->isVisible() && !blocks->isVisible());
+        QCOMPARE(Backend().edgeSpectrumStyle(), QStringLiteral("fill"));
         settings.setEdgeSpectrumStyle(QStringLiteral("bars"));
         QTRY_VERIFY(!line->isVisible());
 
@@ -456,7 +461,8 @@ private slots:
         }
         QCOMPARE(backend.edgeSpectrumStyle(), QStringLiteral("bars"));
         for (const QString &style : {QStringLiteral("wave"), QStringLiteral("blocks"),
-                 QStringLiteral("line"), QStringLiteral("bars")}) {
+                 QStringLiteral("line"), QStringLiteral("fill"),
+                 QStringLiteral("bars")}) {
             auto *choice = findItem(item, QStringLiteral("spectrum-style-") + style);
             QVERIFY(choice);
             QVERIFY(choice->isVisible());

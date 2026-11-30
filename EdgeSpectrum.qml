@@ -58,7 +58,8 @@ Window {
             fallDuration: 70
             orientation: SpectrumBars.Inward
             wave: backend.edgeSpectrumStyle === "wave"
-            line: backend.edgeSpectrumStyle === "line"
+            line: backend.edgeSpectrumStyle === "line" || lineFill
+            lineFill: backend.edgeSpectrumStyle === "fill"
             blocks: backend.edgeSpectrumStyle === "blocks"
             barColor: Theme.accent
             barOpacity: 0.9
