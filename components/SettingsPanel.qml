@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Effects
 
 Item {
     id: panel
@@ -1845,7 +1846,8 @@ Item {
             }
 
             // Style: bars, one gap-free wave, columns of blocks, a line, a
-            // solid shape with sharp teeth, or columns of dots.
+            // solid shape with sharp teeth, or columns of dots. Each choice shows
+            // a white SVG preview tinted to the theme's text color.
             Grid {
                 width: parent.width
                 columns: 3
@@ -1865,13 +1867,19 @@ Item {
                             ? Theme.selected : (spectrumStyleMouse.containsMouse
                                 ? Theme.controlHover : Theme.control)
 
-                        Text {
+                        Image {
+                            objectName: "spectrum-style-preview-" + spectrumStyleChoice.modelData
                             anchors.centerIn: parent
-                            text: spectrumStyleChoice.modelData
-                            color: Theme.text
-                            font.family: Qt.application.font.family
-                            font.pixelSize: panel.controlFontSize
-                            font.weight: panel.controlFontWeight
+                            width: 60
+                            height: 20
+                            source: Qt.resolvedUrl("spectrum-styles/"
+                                + spectrumStyleChoice.modelData + ".svg")
+                            sourceSize: Qt.size(width, height)
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: Theme.text
+                            }
                         }
 
                         Text {
@@ -1889,6 +1897,7 @@ Item {
 
                         MouseArea {
                             id: spectrumStyleMouse
+                            Accessible.name: spectrumStyleChoice.modelData
                             objectName: "spectrum-style-" + spectrumStyleChoice.modelData
                             anchors.fill: parent
                             hoverEnabled: true

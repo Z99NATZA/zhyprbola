@@ -486,7 +486,15 @@ private slots:
             auto *check = findItem(item, QStringLiteral("spectrum-style-check-") + style);
             QVERIFY(check);
             QVERIFY(check->isVisible());
+            // Each style is drawn as an SVG preview instead of its name.
+            auto *preview = findItem(item, QStringLiteral("spectrum-style-preview-") + style);
+            QVERIFY(preview);
+            QTRY_COMPARE(preview->property("status").toInt(), 1); // Image.Ready
+            QCOMPARE(preview->property("source").toUrl().fileName(), style + QStringLiteral(".svg"));
         }
+        const QString preview = qEnvironmentVariable("ZHYPRBOLA_CARD_PREVIEW_DIR");
+        if (!preview.isEmpty())
+            QVERIFY(window.grabWindow().save(preview + QStringLiteral("/spectrum-settings.png")));
     }
 
     void formatsAndPersistsIndependentSettings() {
