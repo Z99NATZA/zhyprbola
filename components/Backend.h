@@ -74,6 +74,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap showDesktopEdgeSettings READ showDesktopEdgeSettings
         NOTIFY showDesktopEdgeSettingsChanged)
     Q_PROPERTY(int radialSpectrumSize READ radialSpectrumSize NOTIFY radialSpectrumSizeChanged)
+    Q_PROPERTY(int audioSpectrumWidth READ audioSpectrumWidth NOTIFY audioSpectrumSizeChanged)
+    Q_PROPERTY(int audioSpectrumHeight READ audioSpectrumHeight NOTIFY audioSpectrumSizeChanged)
     Q_PROPERTY(bool edgeSpectrumEnabled READ edgeSpectrumEnabled NOTIFY edgeSpectrumSettingsChanged)
     Q_PROPERTY(QString edgeSpectrumPosition READ edgeSpectrumPosition NOTIFY edgeSpectrumSettingsChanged)
     Q_PROPERTY(QString edgeSpectrumSize READ edgeSpectrumSize NOTIFY edgeSpectrumSettingsChanged)
@@ -146,6 +148,8 @@ public:
     bool useWallpaper() const { return m_useWallpaper; }
     QVariantMap showDesktopEdgeSettings() const { return m_showDesktopEdgeSettings; }
     int radialSpectrumSize() const { return m_radialSpectrumSize; }
+    int audioSpectrumWidth() const { return m_audioSpectrumWidth; }
+    int audioSpectrumHeight() const { return m_audioSpectrumHeight; }
     bool edgeSpectrumEnabled() const { return m_edgeSpectrumEnabled; }
     QString edgeSpectrumPosition() const { return m_edgeSpectrumPosition; }
     QString edgeSpectrumSize() const { return m_edgeSpectrumSize; }
@@ -203,6 +207,7 @@ public:
     Q_INVOKABLE void moveEdgeHandle(const QString &key, const QString &alignment,
         const QString &beforeKey);
     Q_INVOKABLE void setRadialSpectrumSize(int size);
+    Q_INVOKABLE void setAudioSpectrumSize(int width, int height);
     Q_INVOKABLE void setEdgeSpectrumEnabled(bool enabled);
     Q_INVOKABLE void setEdgeSpectrumPosition(const QString &position);
     Q_INVOKABLE void setEdgeSpectrumSize(const QString &size);
@@ -260,6 +265,7 @@ signals:
     void dockSettingsChanged();
     void showDesktopEdgeSettingsChanged();
     void radialSpectrumSizeChanged();
+    void audioSpectrumSizeChanged();
     void edgeSpectrumSettingsChanged();
     void tasksChanged();
     void taskVimEnabledChanged();
@@ -416,6 +422,8 @@ private:
     QFileSystemWatcher m_showDesktopEdgeWatcher;
     QVariantMap m_showDesktopEdgeSettings;
     int m_radialSpectrumSize = 280;
+    int m_audioSpectrumWidth = 440;
+    int m_audioSpectrumHeight = 172;
     bool m_edgeSpectrumEnabled = false;
     QString m_edgeSpectrumPosition = QStringLiteral("bottom");
     QFileSystemWatcher m_edgeSpectrumWatcher;

@@ -81,6 +81,8 @@ QString dockConfigPath(const QString &name) {
 
 constexpr int keyVisualizerMinimumWidth = 200;
 constexpr int radialSpectrumMinimumSize = 220;
+constexpr int audioSpectrumMinimumWidth = 330;
+constexpr int audioSpectrumMinimumHeight = 129;
 constexpr int keyCaptureRetryMs = 2000;
 constexpr int keyCaptureWatchdogMs = 8000;
 
@@ -663,6 +665,16 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
         const int size = radialSizeFile.readAll().trimmed().toInt();
         if (size > 0)
             m_radialSpectrumSize = std::clamp(size, radialSpectrumMinimumSize, 4096);
+    }
+    QFile audioSizeFile(dockConfigPath(QStringLiteral("audio-spectrum-size")));
+    if (audioSizeFile.open(QIODevice::ReadOnly)) {
+        const QList<QByteArray> parts = audioSizeFile.readAll().trimmed().split('x');
+        const int width = parts.size() == 2 ? parts[0].toInt() : 0;
+        const int height = parts.size() == 2 ? parts[1].toInt() : 0;
+        if (width > 0 && height > 0) {
+            m_audioSpectrumWidth = std::clamp(width, audioSpectrumMinimumWidth, 4096);
+            m_audioSpectrumHeight = std::clamp(height, audioSpectrumMinimumHeight, 4096);
+        }
     }
     QFile edgeEnabledFile(dockConfigPath(QStringLiteral("edge-spectrum-enabled")));
     if (edgeEnabledFile.open(QIODevice::ReadOnly))
@@ -1616,6 +1628,17 @@ void Backend::setRadialSpectrumSize(int size) {
     if (!writeDockConfig(QStringLiteral("radial-spectrum-size"), QString::number(size))) return;
     m_radialSpectrumSize = size;
     emit radialSpectrumSizeChanged();
+}
+
+void Backend::setAudioSpectrumSize(int width, int height) {
+    width = std::clamp(width, audioSpectrumMinimumWidth, 4096);
+    height = std::clamp(height, audioSpectrumMinimumHeight, 4096);
+    if (width == m_audioSpectrumWidth && height == m_audioSpectrumHeight) return;
+    if (!writeDockConfig(QStringLiteral("audio-spectrum-size"),
+            QStringLiteral("%1x%2").arg(width).arg(height))) return;
+    m_audioSpectrumWidth = width;
+    m_audioSpectrumHeight = height;
+    emit audioSpectrumSizeChanged();
 }
 
 void Backend::setEdgeSpectrumEnabled(bool enabled) {

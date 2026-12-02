@@ -157,6 +157,12 @@ mean), so the strip bounces at a few points. The music player and spectrum
 bubble bars work the same way (sensitivity 2.6 and 1.8). Every spectrum runs
 cava with noise_reduction 30 (cava's default is 77) and quick rise/fall
 (30/70 ms) so it follows the beat.
+Spectrum bubble (panel audio-spectrum): drag any edge or corner to resize it to
+any shape (330 x 129 px minimum, 440 x 172 default). While dragging, the card is a
+draft: an accent outline with its size, no bars. About 250 ms after the size stops
+changing the bars are laid out again: bars keep their ~4 px width and 4 px gap, so
+a wider card gets more bars (an even count) and a taller card taller bars.
+The size is remembered.
 ```
 
 ## Radial Spectrum
@@ -336,6 +342,7 @@ tasks.json                    checklist
 task-vim-enabled              task Vim keyboard mode (default false)
 key-visualizer                appearance JSON
 radial-spectrum-size          card side in px (default 280)
+audio-spectrum-size           spectrum bubble WIDTHxHEIGHT in px (default 440x172)
 
 Key JSON: fontSize, paddingX, paddingY, width, alignment (old maxWidth migrates to width).
 Padding accepts sm/md/lg; legacy padding fills axes not saved separately.

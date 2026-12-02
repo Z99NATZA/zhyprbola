@@ -246,6 +246,7 @@ esac
         QTest::newRow("music") << QStringLiteral("music") << QStringLiteral("MusicPlayer");
         QTest::newRow("sound") << QStringLiteral("sound") << QStringLiteral("SoundPanel");
         QTest::newRow("radial") << QStringLiteral("radial-spectrum") << QStringLiteral("RadialSpectrum");
+        QTest::newRow("spectrum") << QStringLiteral("audio-spectrum") << QStringLiteral("AudioSpectrumBubble");
         QTest::newRow("keys") << QStringLiteral("key-visualizer") << QStringLiteral("KeyVisualizer");
     }
     void focusedHostsLoadOnlyTheirOwnComponent() {
@@ -305,6 +306,82 @@ esac
             window->resize(1000, 900);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->width(), 1000.0);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->height(), 900.0);
+        }
+        if (name == QLatin1String("audio-spectrum")) {
+            QTRY_VERIFY(calls().contains("cava"));
+            QCOMPARE(window->size(), QSize(440, 172));
+            QCOMPARE(window->minimumSize(), QSize(330, 129));
+            QVERIFY(window->maximumWidth() > 2000 && window->maximumHeight() > 2000);
+            // Every edge and corner resizes, each with its own cursor.
+            const QMap<QString, Qt::CursorShape> handles = {
+                {QStringLiteral("left"), Qt::SizeHorCursor}, {QStringLiteral("right"), Qt::SizeHorCursor},
+                {QStringLiteral("top"), Qt::SizeVerCursor}, {QStringLiteral("bottom"), Qt::SizeVerCursor},
+                {QStringLiteral("top-left"), Qt::SizeFDiagCursor}, {QStringLiteral("bottom-right"), Qt::SizeFDiagCursor},
+                {QStringLiteral("top-right"), Qt::SizeBDiagCursor}, {QStringLiteral("bottom-left"), Qt::SizeBDiagCursor}};
+            for (auto handle = handles.begin(); handle != handles.end(); ++handle) {
+                QQuickItem *found = nullptr;
+                for (QQuickItem *child : window->contentItem()->childItems())
+                    if (child->objectName() == QStringLiteral("panel-resize-") + handle.key()) found = child;
+                QVERIFY2(found, qPrintable(handle.key()));
+                QCOMPARE(found->property("cursorShape").toInt(), int(handle.value()));
+            }
+            // Any shape stays as dragged. While the size keeps changing the card is a
+            // draft; once it settles the bars are laid out again at the same width.
+            auto *bars = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-bars"));
+            auto *card = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-card"));
+            auto *draft = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-draft"));
+            QVERIFY(bars && card && draft);
+            QCOMPARE(bars->property("inwardBarCount").toInt(), 48);
+            const qreal designBar = bars->property("inwardBarWidth").toReal();
+            QVERIFY(qAbs(designBar - 25 / 6.0) < 0.001);
+            QVERIFY(!draft->isVisible() && bars->isVisible());
+            window->resize(700, 250);
+            window->resize(1000, 300);
+            QTRY_VERIFY(draft->isVisible());
+            QVERIFY(!bars->isVisible());
+            QCOMPARE(bars->property("inwardBarCount").toInt(), 48);
+            QCOMPARE(draft->property("text").toString(), QString::fromUtf8("1000 \u00d7 300"));
+            QTRY_VERIFY(bars->isVisible());
+            QVERIFY(!draft->isVisible());
+            QCOMPARE(window->size(), QSize(1000, 300));
+            QCOMPARE(bars->width(), 1000 - 52.0);
+            QCOMPARE(bars->height(), 300 - 48.0);
+            QCOMPARE(card->property("radius").toReal(), 26.0);
+            QCOMPARE(bars->property("gap").toInt(), 4);
+            // ceil((948 + 4) / (25/6 + 4)) = 117, rounded up to even.
+            QCOMPARE(bars->property("inwardBarCount").toInt(), 118);
+            const qreal wideBar = bars->property("inwardBarWidth").toReal();
+            QVERIFY(wideBar <= designBar && wideBar > designBar - 0.1);
+            QTRY_COMPARE(backend.audioSpectrumWidth(), 1000);
+            QCOMPARE(backend.audioSpectrumHeight(), 300);
+            QCOMPARE(Backend().audioSpectrumWidth(), 1000);
+            QCOMPARE(Backend().audioSpectrumHeight(), 300);
+            window->resize(400, 600);
+            QTRY_VERIFY(draft->isVisible());
+            QTRY_VERIFY(bars->isVisible());
+            QCOMPARE(window->size(), QSize(400, 600));
+            QCOMPARE(bars->height(), 600 - 48.0);
+            QVERIFY(bars->property("inwardBarWidth").toReal() <= designBar);
+            QTRY_COMPARE(backend.audioSpectrumHeight(), 600);
+
+            // Right-click menu stays usable at the smallest size.
+            window->resize(330, 129);
+            QTRY_VERIFY(draft->isVisible());
+            QTRY_COMPARE(window->size(), QSize(330, 129));
+            QTRY_VERIFY(bars->isVisible());
+            QVERIFY(bars->property("inwardBarWidth").toReal() <= designBar);
+            auto *menu = item->findChild<QObject *>(QStringLiteral("audio-spectrum-border-menu"));
+            QVERIFY(menu);
+            QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(200, 80));
+            QTRY_VERIFY(menu->property("opened").toBool());
+            auto *border = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-border-toggle"));
+            auto *slider = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-opacity-slider"));
+            QVERIFY(border && slider);
+            QTest::qWait(30);
+            const QRectF inside(0, 0, 330, 129);
+            QVERIFY(inside.contains(border->mapRectToScene(border->boundingRect())));
+            QVERIFY(inside.contains(slider->mapRectToScene(slider->boundingRect())));
+            QMetaObject::invokeMethod(menu, "close");
         }
         if (name == QLatin1String("radial-spectrum")) {
             QTRY_VERIFY(calls().contains("cava"));
