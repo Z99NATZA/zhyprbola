@@ -81,7 +81,9 @@ Rectangle {
                 width: slider.width
                 height: slider.height
                 radius: height / 2
-                color: Theme.track
+                // The hovered row is painted controlHover, which some themes share
+                // with track: step up so an empty (0%) bar still shows.
+                color: hover.hovered ? Theme.selected : Theme.track
 
                 Item {
                     width: parent.width * slider.position
