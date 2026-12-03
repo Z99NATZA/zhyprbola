@@ -13,7 +13,17 @@
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QScopeGuard>
-#include <functional>
+
+namespace {
+// Repeater delegates are only in the visual tree, so walk childItems.
+QQuickItem *findVisualItem(QQuickItem *parent, const QString &name) {
+    for (QQuickItem *child : parent->childItems()) {
+        if (child->objectName() == name) return child;
+        if (QQuickItem *found = findVisualItem(child, name)) return found;
+    }
+    return nullptr;
+}
+}
 
 class MprisStub : public QDBusVirtualObject {
 public:
@@ -384,19 +394,10 @@ esac
             QVERIFY(inside.contains(border->mapRectToScene(border->boundingRect())));
             QVERIFY(inside.contains(slider->mapRectToScene(slider->boundingRect())));
             // Width: 1 2 3 4 5, 1 by default; N draws each bar N times the default width.
-            // Repeater delegates are only in the visual tree, so walk childItems.
-            std::function<QQuickItem *(QQuickItem *, const QString &)> findItem =
-                [&findItem](QQuickItem *parent, const QString &name) -> QQuickItem * {
-                    for (QQuickItem *child : parent->childItems()) {
-                        if (child->objectName() == name) return child;
-                        if (QQuickItem *found = findItem(child, name)) return found;
-                    }
-                    return nullptr;
-                };
             auto *widthRow = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-width-choice"));
             QVERIFY(widthRow);
-            auto *widthOne = findItem(widthRow, QStringLiteral("audio-spectrum-width-1"));
-            auto *widthThree = findItem(widthRow, QStringLiteral("audio-spectrum-width-3"));
+            auto *widthOne = findVisualItem(widthRow, QStringLiteral("audio-spectrum-width-1"));
+            auto *widthThree = findVisualItem(widthRow, QStringLiteral("audio-spectrum-width-3"));
             QVERIFY(widthRow && widthOne && widthThree);
             QVERIFY(inside.contains(widthRow->mapRectToScene(widthRow->boundingRect())));
             QCOMPARE(backend.audioSpectrumBarWidth(), 1);
@@ -439,10 +440,24 @@ esac
                         ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor));
             }
             auto *rays = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-rays"));
-            QVERIFY(rays);
+            auto *draft = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-draft"));
+            QVERIFY(rays && draft);
+            QCOMPARE(rays->property("radialCount").toInt(), 40);
+            QCOMPARE(rays->property("radialRayWidth").toReal(), 6.4);
+            QVERIFY(!draft->isVisible() && rays->isVisible());
+            // While the size keeps changing the card is a draft; once it settles
+            // the rays are laid out again: same px width, more of them.
             window->resize(500, 360);
+            QTRY_VERIFY(draft->isVisible());
+            QVERIFY(!rays->isVisible());
+            QCOMPARE(rays->property("radialCount").toInt(), 40);
             QTRY_COMPARE(window->size(), QSize(360, 360));
+            QTRY_VERIFY(rays->isVisible());
+            QVERIFY(!draft->isVisible());
             QCOMPARE(rays->width(), 360 * 0.88);
+            QCOMPARE(rays->property("radialRayWidth").toReal(), 6.4);
+            // 2 pi * 0.29 * 316.8 / (6.4 + 4.8) = 51.5, rounded to even.
+            QCOMPARE(rays->property("radialCount").toInt(), 52);
             QTRY_COMPARE(backend.radialSpectrumSize(), 360);
             QCOMPARE(Backend().radialSpectrumSize(), 360);
             // Few rays, mirrored left to right and meeting at the top and bottom.
@@ -453,16 +468,19 @@ esac
             for (int frame = 0; frame < 20; ++frame)
                 QVERIFY(QMetaObject::invokeMethod(rays, "updateRadial"));
             const QVariantList lengths = rays->property("radialLevels").toList();
-            QCOMPARE(lengths.size(), 40);
-            for (int ray = 0; ray < 20; ++ray)
-                QVERIFY(qAbs(lengths[ray].toReal() - lengths[39 - ray].toReal()) < 0.001);
+            QCOMPARE(lengths.size(), 52);
+            for (int ray = 0; ray < 26; ++ray)
+                QVERIFY(qAbs(lengths[ray].toReal() - lengths[51 - ray].toReal()) < 0.001);
             const auto [low, high] = std::minmax_element(lengths.begin(), lengths.end(),
                 [](const QVariant &a, const QVariant &b) { return a.toReal() < b.toReal(); });
             QVERIFY(low->toReal() < 0.2 && high->toReal() > 0.5);
 
             // Right-click menu: border and opacity, usable even at the smallest size.
             window->resize(220, 220);
+            QTRY_VERIFY(draft->isVisible());
             QTRY_COMPARE(window->size(), QSize(220, 220));
+            QTRY_VERIFY(rays->isVisible());
+            QCOMPARE(rays->property("radialCount").toInt(), 32);
             auto *card = item->findChild<QObject *>(QStringLiteral("radial-spectrum-card"));
             auto *menu = item->findChild<QObject *>(QStringLiteral("radial-spectrum-border-menu"));
             QVERIFY(card && menu);
@@ -495,6 +513,36 @@ esac
             QCOMPARE(qRound(card->property("color").value<QColor>().alphaF() * 100), opacity);
             QCOMPARE(Backend().cardOpacities().value(name).toInt(), opacity);
             QVERIFY(menu->property("visible").toBool());
+            // Width: 1 2 3 4 5. Wider rays keep their gap at the ring, so there
+            // are fewer of them, still an even, mirrored count.
+            auto *widthRow = item->findChild<QQuickItem *>(QStringLiteral("radial-spectrum-width-choice"));
+            QVERIFY(widthRow);
+            QVERIFY(inside.contains(widthRow->mapRectToScene(widthRow->boundingRect())));
+            auto *widthThree = findVisualItem(widthRow, QStringLiteral("radial-spectrum-width-3"));
+            QVERIFY(widthThree);
+            QCOMPARE(backend.radialSpectrumRayWidth(), 1);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                widthThree->mapToScene(QPointF(widthThree->width() / 2,
+                    widthThree->height() / 2)).toPoint());
+            QTRY_COMPARE(backend.radialSpectrumRayWidth(), 3);
+            QCOMPARE(Backend().radialSpectrumRayWidth(), 3);
+            QCOMPARE(rays->property("radialRayWidth").toReal(), 3 * 6.4);
+            QCOMPARE(rays->property("radialCount").toInt(), 14);
+            for (int frame = 0; frame < 20; ++frame)
+                QVERIFY(QMetaObject::invokeMethod(rays, "updateRadial"));
+            const QVariantList wide = rays->property("radialLevels").toList();
+            QCOMPARE(wide.size(), 14);
+            for (int ray = 0; ray < 7; ++ray)
+                QVERIFY(qAbs(wide[ray].toReal() - wide[13 - ray].toReal()) < 0.001);
+            // At 220 px: a ring of 2 pi * 0.29 * 193.6 px shared by ray + 4.8 px gap.
+            const QList<int> counts = {32, 20, 14, 12, 10};
+            for (int width = 1; width <= 5; ++width) {
+                backend.setRadialSpectrumRayWidth(width);
+                QCOMPARE(rays->property("radialCount").toInt(), counts[width - 1]);
+            }
+            backend.setRadialSpectrumRayWidth(0);
+            QCOMPARE(backend.radialSpectrumRayWidth(), 5);
+            backend.setRadialSpectrumRayWidth(1);
             QMetaObject::invokeMethod(menu, "close");
         }
         if (name == QLatin1String("key-visualizer")) {

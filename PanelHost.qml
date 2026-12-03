@@ -10,7 +10,8 @@ Window {
         ? "todo" : requestedPanel
     readonly property bool resizablePanel: panelName === "todo" || panelName === "note"
     readonly property bool horizontallyResizable: panelName === "key-visualizer"
-    // Square panels resize from any corner and scale as one piece.
+    // Square panels resize from any corner and stay square. Like free panels,
+    // they draw a draft while the size keeps changing.
     readonly property bool squarePanel: panelName === "radial-spectrum"
     readonly property int squareMinimum: 220
     // Free panels resize from every edge and corner, to any shape. While the size
@@ -146,17 +147,17 @@ Window {
     onWidthChanged: {
         if (horizontallyResizable && width !== panelWidth) widthSaveTimer.restart()
         followResize()
-        followFreeResize()
+        followDraftResize()
     }
     onHeightChanged: {
         followResize()
-        followFreeResize()
+        followDraftResize()
     }
 
     // Wayland gives no release at the end of a system resize, so a pause in size
     // changes stands for it.
-    function followFreeResize() {
-        if (!freePanel || !hostInitialized) return
+    function followDraftResize() {
+        if (!(freePanel || squarePanel) || !hostInitialized) return
         drafting = true
         draftTimer.restart()
     }
@@ -166,7 +167,7 @@ Window {
         interval: 250
         onTriggered: {
             host.drafting = false
-            if (host.visibility === Window.Windowed)
+            if (host.freePanel && host.visibility === Window.Windowed)
                 backend.setAudioSpectrumSize(host.width, host.height)
         }
     }
@@ -175,7 +176,7 @@ Window {
         target: host.panelItem
         property: "drafting"
         value: host.drafting
-        when: host.freePanel && host.panelItem !== null
+        when: (host.freePanel || host.squarePanel) && host.panelItem !== null
     }
 
     // Wayland cannot lock the aspect ratio, so answer every resize with the

@@ -52,10 +52,14 @@ Item {
     readonly property bool showLine: line && !radial && !showWave
         && orientation === SpectrumBars.Inward
     // Radial: sparse round-capped rays around a ring. The two halves mirror each
-    // other like the bars and meet at the top (bass) and bottom. Every length is
-    // a share of the side, so the drawing scales as one piece.
+    // other like the bars and meet at the top (bass) and bottom. Rays stand
+    // square on the ring with a round tip. The ring and ray reach follow the side; ray
+    // and ring strokes keep a fixed px width, and the owner sets how many rays
+    // fit (an even count, so the halves mirror).
     property bool radial: false
     property int radialCount: 40
+    property real radialRayWidth: 6.4
+    readonly property real radialRingRadius: Math.min(width, height) * 0.29
     property var radialLevels: []
     // Blocks (Inward only): the bars cut into rounded blocks that fade toward the
     // tips. Columns, gap, timing and baseline match the bars, so switching style
@@ -371,12 +375,16 @@ Item {
     }
 
     onRadialChanged: if (radial) updateRadial()
+    onRadialCountChanged: if (radial) updateRadial()
+    onRadialRayWidthChanged: radialCanvas.requestPaint()
 
     Canvas {
         id: radialCanvas
         objectName: "spectrum-radial"
         anchors.fill: parent
         visible: visualizer.radial
+        // Hidden while its card is a resize draft: draw at the new size on return.
+        onVisibleChanged: if (visible) requestPaint()
 
         Connections {
             target: visualizer
@@ -392,27 +400,34 @@ Item {
             const side = Math.min(width, height)
             if (levels.length === 0 || side <= 0)
                 return
-            const rayWidth = side * 0.026
-            const base = side * 0.29
-            const reach = side * 0.5 - rayWidth / 2 - base
+            const rayWidth = visualizer.radialRayWidth
+            const base = visualizer.radialRingRadius
+            const half = rayWidth / 2
+            const reach = side * 0.5 - half - base
 
             ctx.translate(width / 2, height / 2)
             ctx.globalAlpha = visualizer.barOpacity
-            ctx.strokeStyle = visualizer.barColor
-            ctx.lineCap = "round"
-            ctx.lineWidth = rayWidth
+            ctx.fillStyle = visualizer.barColor
             ctx.beginPath()
             for (let ray = 0; ray < levels.length; ray++) {
                 // Half a step off the axis, starting at the bottom, clockwise.
                 const angle = Math.PI / 2 + (ray + 0.5) * 2 * Math.PI / levels.length
                 const tip = base + Math.max(0.01, reach * levels[ray])
-                ctx.moveTo(Math.cos(angle) * base, Math.sin(angle) * base)
-                ctx.lineTo(Math.cos(angle) * tip, Math.sin(angle) * tip)
+                const cos = Math.cos(angle)
+                const sin = Math.sin(angle)
+                // One filled shape per ray, so nothing overlaps: square on the
+                // ring, a round cap past the tip.
+                ctx.moveTo(cos * base + sin * half, sin * base - cos * half)
+                ctx.lineTo(cos * tip + sin * half, sin * tip - cos * half)
+                ctx.arc(cos * tip, sin * tip, half, angle - Math.PI / 2, angle + Math.PI / 2)
+                ctx.lineTo(cos * base - sin * half, sin * base + cos * half)
+                ctx.closePath()
             }
-            ctx.stroke()
+            ctx.fill()
 
             ctx.globalAlpha = visualizer.barOpacity * 0.55
-            ctx.lineWidth = side * 0.012
+            ctx.strokeStyle = visualizer.barColor
+            ctx.lineWidth = 3
             ctx.beginPath()
             ctx.arc(0, 0, side * 0.26, 0, 2 * Math.PI)
             ctx.stroke()

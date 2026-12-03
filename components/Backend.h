@@ -77,6 +77,7 @@ class Backend : public QObject {
     Q_PROPERTY(int audioSpectrumWidth READ audioSpectrumWidth NOTIFY audioSpectrumSizeChanged)
     Q_PROPERTY(int audioSpectrumHeight READ audioSpectrumHeight NOTIFY audioSpectrumSizeChanged)
     Q_PROPERTY(int audioSpectrumBarWidth READ audioSpectrumBarWidth NOTIFY audioSpectrumBarWidthChanged)
+    Q_PROPERTY(int radialSpectrumRayWidth READ radialSpectrumRayWidth NOTIFY radialSpectrumRayWidthChanged)
     Q_PROPERTY(bool edgeSpectrumEnabled READ edgeSpectrumEnabled NOTIFY edgeSpectrumSettingsChanged)
     Q_PROPERTY(QString edgeSpectrumPosition READ edgeSpectrumPosition NOTIFY edgeSpectrumSettingsChanged)
     Q_PROPERTY(QString edgeSpectrumSize READ edgeSpectrumSize NOTIFY edgeSpectrumSettingsChanged)
@@ -152,6 +153,7 @@ public:
     int audioSpectrumWidth() const { return m_audioSpectrumWidth; }
     int audioSpectrumHeight() const { return m_audioSpectrumHeight; }
     int audioSpectrumBarWidth() const { return m_audioSpectrumBarWidth; }
+    int radialSpectrumRayWidth() const { return m_radialSpectrumRayWidth; }
     bool edgeSpectrumEnabled() const { return m_edgeSpectrumEnabled; }
     QString edgeSpectrumPosition() const { return m_edgeSpectrumPosition; }
     QString edgeSpectrumSize() const { return m_edgeSpectrumSize; }
@@ -211,6 +213,7 @@ public:
     Q_INVOKABLE void setRadialSpectrumSize(int size);
     Q_INVOKABLE void setAudioSpectrumSize(int width, int height);
     Q_INVOKABLE void setAudioSpectrumBarWidth(int width);
+    Q_INVOKABLE void setRadialSpectrumRayWidth(int width);
     Q_INVOKABLE void setEdgeSpectrumEnabled(bool enabled);
     Q_INVOKABLE void setEdgeSpectrumPosition(const QString &position);
     Q_INVOKABLE void setEdgeSpectrumSize(const QString &size);
@@ -270,6 +273,7 @@ signals:
     void radialSpectrumSizeChanged();
     void audioSpectrumSizeChanged();
     void audioSpectrumBarWidthChanged();
+    void radialSpectrumRayWidthChanged();
     void edgeSpectrumSettingsChanged();
     void tasksChanged();
     void taskVimEnabledChanged();
@@ -430,6 +434,8 @@ private:
     int m_audioSpectrumHeight = 172;
     // Bubble bar width as a multiple (1-5) of the default ~4 px bar.
     int m_audioSpectrumBarWidth = 1;
+    // Radial card ray width as a multiple (1-5) of the default ray.
+    int m_radialSpectrumRayWidth = 1;
     bool m_edgeSpectrumEnabled = false;
     QString m_edgeSpectrumPosition = QStringLiteral("bottom");
     QFileSystemWatcher m_edgeSpectrumWatcher;

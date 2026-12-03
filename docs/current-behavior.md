@@ -172,12 +172,19 @@ their tips are rounded.
 ## Radial Spectrum
 
 ```text
-Square card with 40 rays around a ring (panel name radial-spectrum; Quick menu by
+Square card with rays around a ring (panel name radial-spectrum; Quick menu by
 default). The halves mirror left to right and meet at the top and bottom, with
 the edge spectrum's peak focus and timing.
-Drag any corner to resize: the card stays square and everything scales with it
-(220 px minimum, 280 px default). The size is remembered.
-Right-click: Border show|hide and the card's own Opacity, as on Weather.
+Rays stand square on the ring; only their outer tips are rounded.
+Drag any corner to resize: the card stays square (220 px minimum, 280 px
+default). While dragging, the card is a draft: an accent outline with its size,
+no rays. About 250 ms after the size stops changing the rays are laid out again:
+the ring and ray reach follow the size, but rays keep their px width and 4.8 px
+gap at the ring, so a bigger card gets more rays (an even count) rather than
+fatter ones. The size is remembered.
+Right-click: Border show|hide, Width 1-5 and the card's own Opacity. Width 1 is
+the default 6.4 px ray (40 rays at 280 px); 2-5 make each ray that many times
+wider, so fewer fit (26, 18, 14, 12 at 280 px). The width is remembered.
 ```
 
 ## Tasks
@@ -346,6 +353,7 @@ tasks.json                    checklist
 task-vim-enabled              task Vim keyboard mode (default false)
 key-visualizer                appearance JSON
 radial-spectrum-size          card side in px (default 280)
+radial-spectrum-ray-width     radial card ray width multiple 1-5 (default 1)
 audio-spectrum-size           spectrum bubble WIDTHxHEIGHT in px (default 440x172)
 audio-spectrum-bar-width      spectrum bubble bar width multiple 1-5 (default 1)
 

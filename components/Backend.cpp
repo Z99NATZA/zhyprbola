@@ -86,6 +86,14 @@ constexpr int audioSpectrumMinimumHeight = 129;
 constexpr int keyCaptureRetryMs = 2000;
 constexpr int keyCaptureWatchdogMs = 8000;
 
+// Spectrum bar/ray width multiple, 1-5; missing or invalid reads as 1.
+int readSpectrumWidth(const QString &name) {
+    QFile file(dockConfigPath(name));
+    if (!file.open(QIODevice::ReadOnly)) return 1;
+    const int width = file.readAll().trimmed().toInt();
+    return width >= 1 && width <= 5 ? width : 1;
+}
+
 QVariantMap defaultKeyVisualizerSettings() {
     return {{QStringLiteral("fontSize"), QStringLiteral("md")},
         {QStringLiteral("paddingX"), QStringLiteral("md")},
@@ -676,11 +684,8 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
             m_audioSpectrumHeight = std::clamp(height, audioSpectrumMinimumHeight, 4096);
         }
     }
-    QFile audioBarWidthFile(dockConfigPath(QStringLiteral("audio-spectrum-bar-width")));
-    if (audioBarWidthFile.open(QIODevice::ReadOnly)) {
-        const int width = audioBarWidthFile.readAll().trimmed().toInt();
-        if (width >= 1 && width <= 5) m_audioSpectrumBarWidth = width;
-    }
+    m_audioSpectrumBarWidth = readSpectrumWidth(QStringLiteral("audio-spectrum-bar-width"));
+    m_radialSpectrumRayWidth = readSpectrumWidth(QStringLiteral("radial-spectrum-ray-width"));
     QFile edgeEnabledFile(dockConfigPath(QStringLiteral("edge-spectrum-enabled")));
     if (edgeEnabledFile.open(QIODevice::ReadOnly))
         m_edgeSpectrumEnabled = edgeEnabledFile.readAll().trimmed() == "true";
@@ -1652,6 +1657,14 @@ void Backend::setAudioSpectrumBarWidth(int width) {
         return;
     m_audioSpectrumBarWidth = width;
     emit audioSpectrumBarWidthChanged();
+}
+
+void Backend::setRadialSpectrumRayWidth(int width) {
+    if (width < 1 || width > 5 || width == m_radialSpectrumRayWidth) return;
+    if (!writeDockConfig(QStringLiteral("radial-spectrum-ray-width"), QString::number(width)))
+        return;
+    m_radialSpectrumRayWidth = width;
+    emit radialSpectrumRayWidthChanged();
 }
 
 void Backend::setEdgeSpectrumEnabled(bool enabled) {
