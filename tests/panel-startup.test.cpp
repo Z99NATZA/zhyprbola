@@ -13,6 +13,7 @@
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QScopeGuard>
+#include <functional>
 
 class MprisStub : public QDBusVirtualObject {
 public:
@@ -348,6 +349,7 @@ esac
             QCOMPARE(bars->height(), 300 - 48.0);
             QCOMPARE(card->property("radius").toReal(), 26.0);
             QCOMPARE(bars->property("gap").toInt(), 4);
+            QVERIFY(bars->property("flatBaseline").toBool());
             // ceil((948 + 4) / (25/6 + 4)) = 117, rounded up to even.
             QCOMPARE(bars->property("inwardBarCount").toInt(), 118);
             const qreal wideBar = bars->property("inwardBarWidth").toReal();
@@ -381,6 +383,42 @@ esac
             const QRectF inside(0, 0, 330, 129);
             QVERIFY(inside.contains(border->mapRectToScene(border->boundingRect())));
             QVERIFY(inside.contains(slider->mapRectToScene(slider->boundingRect())));
+            // Width: 1 2 3 4 5, 1 by default; N draws each bar N times the default width.
+            // Repeater delegates are only in the visual tree, so walk childItems.
+            std::function<QQuickItem *(QQuickItem *, const QString &)> findItem =
+                [&findItem](QQuickItem *parent, const QString &name) -> QQuickItem * {
+                    for (QQuickItem *child : parent->childItems()) {
+                        if (child->objectName() == name) return child;
+                        if (QQuickItem *found = findItem(child, name)) return found;
+                    }
+                    return nullptr;
+                };
+            auto *widthRow = item->findChild<QQuickItem *>(QStringLiteral("audio-spectrum-width-choice"));
+            QVERIFY(widthRow);
+            auto *widthOne = findItem(widthRow, QStringLiteral("audio-spectrum-width-1"));
+            auto *widthThree = findItem(widthRow, QStringLiteral("audio-spectrum-width-3"));
+            QVERIFY(widthRow && widthOne && widthThree);
+            QVERIFY(inside.contains(widthRow->mapRectToScene(widthRow->boundingRect())));
+            QCOMPARE(backend.audioSpectrumBarWidth(), 1);
+            QCOMPARE(widthOne->opacity(), 1.0);
+            QVERIFY(widthThree->opacity() < 1);
+            const int thinCount = bars->property("inwardBarCount").toInt();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                widthThree->mapToScene(QPointF(widthThree->width() / 2,
+                    widthThree->height() / 2)).toPoint());
+            QTRY_COMPARE(backend.audioSpectrumBarWidth(), 3);
+            QCOMPARE(Backend().audioSpectrumBarWidth(), 3);
+            QCOMPARE(widthThree->opacity(), 1.0);
+            QVERIFY(widthOne->opacity() < 1);
+            // ceil((278 + 4) / (3 * 25/6 + 4)) = 18, already even.
+            QTRY_COMPARE(bars->property("inwardBarCount").toInt(), 18);
+            QVERIFY(bars->property("inwardBarCount").toInt() < thinCount);
+            const qreal thickBar = bars->property("inwardBarWidth").toReal();
+            QVERIFY(thickBar <= 3 * designBar && thickBar > 2 * designBar);
+            backend.setAudioSpectrumBarWidth(9);
+            QCOMPARE(backend.audioSpectrumBarWidth(), 3);
+            backend.setAudioSpectrumBarWidth(1);
+            QTRY_COMPARE(bars->property("inwardBarCount").toInt(), thinCount);
             QMetaObject::invokeMethod(menu, "close");
         }
         if (name == QLatin1String("radial-spectrum")) {

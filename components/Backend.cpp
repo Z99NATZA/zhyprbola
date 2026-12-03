@@ -676,6 +676,11 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
             m_audioSpectrumHeight = std::clamp(height, audioSpectrumMinimumHeight, 4096);
         }
     }
+    QFile audioBarWidthFile(dockConfigPath(QStringLiteral("audio-spectrum-bar-width")));
+    if (audioBarWidthFile.open(QIODevice::ReadOnly)) {
+        const int width = audioBarWidthFile.readAll().trimmed().toInt();
+        if (width >= 1 && width <= 5) m_audioSpectrumBarWidth = width;
+    }
     QFile edgeEnabledFile(dockConfigPath(QStringLiteral("edge-spectrum-enabled")));
     if (edgeEnabledFile.open(QIODevice::ReadOnly))
         m_edgeSpectrumEnabled = edgeEnabledFile.readAll().trimmed() == "true";
@@ -1639,6 +1644,14 @@ void Backend::setAudioSpectrumSize(int width, int height) {
     m_audioSpectrumWidth = width;
     m_audioSpectrumHeight = height;
     emit audioSpectrumSizeChanged();
+}
+
+void Backend::setAudioSpectrumBarWidth(int width) {
+    if (width < 1 || width > 5 || width == m_audioSpectrumBarWidth) return;
+    if (!writeDockConfig(QStringLiteral("audio-spectrum-bar-width"), QString::number(width)))
+        return;
+    m_audioSpectrumBarWidth = width;
+    emit audioSpectrumBarWidthChanged();
 }
 
 void Backend::setEdgeSpectrumEnabled(bool enabled) {

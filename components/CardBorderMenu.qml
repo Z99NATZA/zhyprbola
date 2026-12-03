@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 
-// Right-click overlay for a card: "Border: show | hide" and the card's own
-// opacity, stored per card key.
+// Right-click overlay for a card: "Border: show | hide", an optional choice row
+// (set choiceLabel and choices) and the card's own opacity, stored per card key.
 // Place it as the last child of the card so it sits above the card content.
 Item {
     id: root
@@ -11,6 +11,12 @@ Item {
     property string componentKey: ""
     readonly property bool borderVisible: Theme.cardBorderVisible(componentKey)
     readonly property color borderColor: Theme.cardOutline
+    // Optional extra row under Border, e.g. "Width: 1 2 3 4 5".
+    property string choiceLabel: ""
+    property var choices: []
+    property var choice
+
+    signal chosen(var value)
 
     anchors.fill: parent
 
@@ -58,7 +64,8 @@ Item {
 
         contentItem: Column {
             id: rows
-            width: Math.max(borderRow.implicitWidth, opacityRow.implicitWidth)
+            width: Math.max(borderRow.implicitWidth, opacityRow.implicitWidth,
+                choiceRow.visible ? choiceRow.implicitWidth : 0)
 
             ToggleRow {
                 id: borderRow
@@ -69,6 +76,17 @@ Item {
                 offText: "hide"
                 active: root.borderVisible
                 onToggled: Theme.toggleCardBorder(root.componentKey)
+            }
+
+            ChoiceRow {
+                id: choiceRow
+                width: rows.width
+                visible: root.choices.length > 0
+                namePrefix: root.componentKey + "-" + root.choiceLabel.toLowerCase()
+                label: root.choiceLabel
+                choices: root.choices
+                current: root.choice
+                onChosen: value => root.chosen(value)
             }
 
             OpacityRow {

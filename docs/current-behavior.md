@@ -163,6 +163,10 @@ draft: an accent outline with its size, no bars. About 250 ms after the size sto
 changing the bars are laid out again: bars keep their ~4 px width and 4 px gap, so
 a wider card gets more bars (an even count) and a taller card taller bars.
 The size is remembered.
+Right-click: Border show|hide, Width 1-5 and the card's own Opacity. Width 1 is
+the default ~4 px bar; 2-5 make each bar that many times wider, so fewer bars
+fit across. The width is remembered. Bars sit square on the card edge; only
+their tips are rounded.
 ```
 
 ## Radial Spectrum
@@ -343,6 +347,7 @@ task-vim-enabled              task Vim keyboard mode (default false)
 key-visualizer                appearance JSON
 radial-spectrum-size          card side in px (default 280)
 audio-spectrum-size           spectrum bubble WIDTHxHEIGHT in px (default 440x172)
+audio-spectrum-bar-width      spectrum bubble bar width multiple 1-5 (default 1)
 
 Key JSON: fontSize, paddingX, paddingY, width, alignment (old maxWidth migrates to width).
 Padding accepts sm/md/lg; legacy padding fills axes not saved separately.

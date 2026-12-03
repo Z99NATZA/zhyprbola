@@ -520,7 +520,11 @@ Item {
                     width: bar.width
                     height: visualizer.adaptiveSmoothing
                         ? bar.displayedHeight : bar.targetHeight
+                    // One shape per bar: a separate square patch at the base
+                    // would overlap it and show through the group opacity.
                     radius: width / 2
+                    bottomLeftRadius: visualizer.flatBaseline ? 0 : radius
+                    bottomRightRadius: visualizer.flatBaseline ? 0 : radius
                     color: visualizer.barColor
 
                     Behavior on height {
@@ -530,14 +534,6 @@ Item {
                             easing.type: Easing.OutCubic
                         }
                     }
-                }
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: bar.width
-                    height: Math.min(roundedBar.height, roundedBar.radius)
-                    color: visualizer.barColor
-                    visible: visualizer.flatBaseline
                 }
             }
         }

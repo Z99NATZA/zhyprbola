@@ -10,8 +10,9 @@ Item {
     height: 172
     focus: true
     property bool drafting: false
-    // 48 bars across the default 388 px, never drawn wider than this.
-    readonly property real barWidth: 25 / 6
+    // Width 1 (default) fits 48 bars across the default 388 px; 2-5 draw each
+    // bar that many times wider. Bars are never drawn wider than this.
+    readonly property real barWidth: 25 / 6 * backend.audioSpectrumBarWidth
     readonly property int barGap: 4
     property int barCount: 48
 
@@ -25,6 +26,7 @@ Item {
 
     // Wait for the host: during a drag it raises drafting right after resizing.
     onWidthChanged: Qt.callLater(layoutBars)
+    onBarWidthChanged: layoutBars()
     onDraftingChanged: layoutBars()
     Component.onCompleted: layoutBars()
 
@@ -57,6 +59,10 @@ Item {
     CardBorderMenu {
         id: borderMenu
         componentKey: "audio-spectrum"
+        choiceLabel: "Width"
+        choices: [1, 2, 3, 4, 5]
+        choice: backend.audioSpectrumBarWidth
+        onChosen: value => backend.setAudioSpectrumBarWidth(value)
     }
 
     SpectrumBars {
@@ -74,6 +80,8 @@ Item {
         orientation: SpectrumBars.Inward
         gap: win.barGap
         minimumBarHeight: 4
+        // Square base on the card edge; only the tips are rounded.
+        flatBaseline: true
         // Like the edge strip: move only at peaks, quick rise and fall.
         peakFocus: true
         sensitivity: 1.8
