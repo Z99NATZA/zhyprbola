@@ -231,6 +231,7 @@ public:
     Q_INVOKABLE QString localFilePath(const QString &pathOrUrl) const;
     // Puts plain text on the system clipboard.
     Q_INVOKABLE void copyText(const QString &text) const;
+    Q_INVOKABLE QString clipboardText() const;
     // Opens GNOME's file chooser through xdg-desktop-portal; the answer arrives
     // as noteFileChosen. mode is "open" or "save".
     Q_INVOKABLE void chooseNoteFile(const QString &mode, const QString &currentPath);

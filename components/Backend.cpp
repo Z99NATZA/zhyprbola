@@ -1846,6 +1846,11 @@ void Backend::copyText(const QString &text) const {
     if (QClipboard *clipboard = QGuiApplication::clipboard()) clipboard->setText(text);
 }
 
+QString Backend::clipboardText() const {
+    const QClipboard *clipboard = QGuiApplication::clipboard();
+    return clipboard ? clipboard->text() : QString();
+}
+
 QString Backend::localFilePath(const QString &pathOrUrl) const {
     const QString trimmed = pathOrUrl.trimmed();
     if (trimmed.isEmpty()) return {};

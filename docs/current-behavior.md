@@ -269,6 +269,9 @@ cursor on the moving end, gv reselects the last area. Operators: d x Delete,
 X D (lines), c s, C S R (lines), y, Y (lines), > <, ~ u U, J, r{char}, p (puts
 the register and keeps the replaced text) and P (keeps the register). A mouse
 drag or double-click selection in normal mode enters Visual mode.
+The register is the system clipboard (like Vim's clipboard=unnamedplus): yanks
+and deletes copy to it, and p P put whatever was copied last, here or in another
+app; copied text ending in a newline puts as whole lines.
 Ex: :w [path], :q, :q!, :wq, :x, :e [path], :e!, :enew, :{line}, :tabnew [path],
 :tabn, :tabp, :tabc. :q and :wq close the tab, or the panel on the last tab.
 Normal mode is read-only, so input methods cannot insert text by accident.

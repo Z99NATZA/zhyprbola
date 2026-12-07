@@ -77,6 +77,8 @@ private slots:
         QQuickWindow::setSceneGraphBackend("software");
     }
     void init() {
+        // The Vim register is the system clipboard; start each test empty.
+        QGuiApplication::clipboard()->setText(QString());
         testConfig = std::make_unique<QTemporaryDir>();
         files = std::make_unique<QTemporaryDir>();
         QVERIFY(testConfig->isValid() && files->isValid());
@@ -404,6 +406,32 @@ private slots:
         click(copy);
         QTRY_COMPARE(QGuiApplication::clipboard()->text(), filePath("load.txt"));
         QTRY_VERIFY(!menu->property("visible").toBool());
+    }
+
+    void registerSharesSystemClipboard() {
+        load("one two\nthree");
+        enableVim();
+        auto *clipboard = QGuiApplication::clipboard();
+        // Yanks and deletes reach other apps.
+        keys("yw"); QCOMPARE(clipboard->text(), "one ");
+        keys("yy"); QCOMPARE(clipboard->text(), "one two\n");
+        keys("x"); QCOMPARE(clipboard->text(), "o");
+        keys("u");
+
+        // Text copied elsewhere is what p and P put.
+        clipboard->setText("/tmp/a.md");
+        keys("$p"); QCOMPARE(text(), "one two/tmp/a.md\nthree");
+        keys("u0P"); QCOMPARE(text(), "/tmp/a.mdone two\nthree");
+        keys("u");
+        // A trailing newline makes it linewise.
+        clipboard->setText("line\n");
+        keys("p"); QCOMPARE(text(), "one two\nline\nthree");
+        keys("u");
+
+        // Visual p puts the clipboard and hands it the replaced text.
+        clipboard->setText("ONE");
+        keys("0vep"); QCOMPARE(text(), "ONE two\nthree");
+        QCOMPARE(clipboard->text(), "one");
     }
 
     void renameFieldUsesVimKeys() {

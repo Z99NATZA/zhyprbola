@@ -670,9 +670,22 @@ Item {
             setCursor(position)
         }
 
+        // The register is the system clipboard, like Vim's clipboard=unnamedplus.
+        function setRegister(text, linewise) {
+            vimRegister = {text: text, linewise: linewise}
+            backend.copyText(text)
+        }
+
+        // Text copied elsewhere pastes linewise when it ends with a newline.
+        function readRegister() {
+            const clip = backend.clipboardText()
+            if (clip === "" || clip === vimRegister.text) return vimRegister
+            return {text: clip, linewise: clip.endsWith("\n")}
+        }
+
         function applyOperator(op, start, end) {
             if (end <= start) return
-            vimRegister = {text: editor.text.slice(start, end), linewise: false}
+            setRegister(editor.text.slice(start, end), false)
             if (op === "y") { setCursor(start); return }
             pushUndo()
             editor.remove(start, end)
@@ -683,7 +696,7 @@ Item {
         function applyLineOperator(op, count) {
             const text = editor.text
             const range = Vim.lineRange(text, editor.cursorPosition, count)
-            vimRegister = {text: range.text, linewise: true}
+            setRegister(range.text, true)
             if (op === "y") { showMessage(count + (count === 1 ? " line" : " lines") + " yanked"); return }
             pushUndo()
             if (op === "c") {
@@ -697,7 +710,7 @@ Item {
         }
 
         function paste(after, count) {
-            const reg = vimRegister
+            const reg = readRegister()
             if (reg.text === "") return
             pushUndo()
             const text = editor.text
@@ -739,7 +752,7 @@ Item {
             }
             if (to <= from) return
             pushUndo()
-            vimRegister = {text: text.slice(from, to), linewise: false}
+            setRegister(text.slice(from, to), false)
             editor.remove(from, to)
             setCursor(from)
         }
@@ -1396,7 +1409,7 @@ Item {
 
         // "p" swaps the selection into the register; "P" keeps the register.
         function visualPut(swap) {
-            const reg = vimRegister
+            const reg = readRegister()
             if (reg.text === "") { exitVisual(); return }
             const bounds = visualBounds()
             const linewise = visualLine
@@ -1409,7 +1422,7 @@ Item {
             pushUndo()
             editor.remove(bounds.start, bounds.end)
             editor.insert(bounds.start, inserted)
-            if (swap) vimRegister = {text: linewise ? removed + "\n" : removed, linewise: linewise}
+            if (swap) setRegister(linewise ? removed + "\n" : removed, linewise)
             if (linewise || reg.linewise)
                 setCursor(Vim.firstNonBlank(editor.text, bounds.start + (linewise ? 0 : 1)))
             else
