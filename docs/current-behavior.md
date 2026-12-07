@@ -269,6 +269,14 @@ cursor on the moving end, gv reselects the last area. Operators: d x Delete,
 X D (lines), c s, C S R (lines), y, Y (lines), > <, ~ u U, J, r{char}, p (puts
 the register and keeps the replaced text) and P (keeps the register). A mouse
 drag or double-click selection in normal mode enters Visual mode.
+iw aw select the word under the moving end. [c adds the next match of the
+selection and moves to it (whole words when the selection is a whole word, so
+user skips username; matches wrap around and never overlap; the others stay
+highlighted). With several matches, c (or s) removes them all and typing goes
+into every one at once, each with its own cursor; Esc keeps the typed text and
+one u undoes the whole change. d (or x) deletes them all. Any other key works on
+the current selection alone. An edit outside the typed text ends the
+multi-change.
 The register is the system clipboard (like Vim's clipboard=unnamedplus): yanks
 and deletes copy to it, and p P put whatever was copied last, here or in another
 app; copied text ending in a newline puts as whole lines.

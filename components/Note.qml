@@ -92,6 +92,14 @@ Item {
         // Caret position where a mouse press began; -1 when no press is active.
         property int mousePressPosition: -1
         property var lastVisual: null
+        // "[c" in Visual mode collects matches of the selected word; "c" then
+        // types into all of them at once.
+        property var multiStarts: []
+        property int multiLength: 0
+        property bool multiWhole: false
+        // While typing into several matches: the text with them removed, where
+        // each one goes, which one the cursor types into, and the typed text.
+        property var multiEdit: null
         readonly property bool normalMode: vimEnabled && vimMode !== "insert" && vimMode !== "replace"
 
         readonly property int cursorLine: Vim.lineIndex(editor.text, editor.cursorPosition) + 1
@@ -141,6 +149,8 @@ Item {
             filePath = path
             undoStack = []
             redoStack = []
+            clearMulti()
+            multiEdit = null
             vimMode = "normal"
             vimPending = ""
             vimCount = ""
@@ -176,6 +186,8 @@ Item {
             undoStack = tab.undo
             redoStack = tab.redo
             preview = tab.preview
+            clearMulti()
+            multiEdit = null
             vimMode = "normal"
             vimPending = ""
             vimCount = ""
@@ -653,6 +665,10 @@ Item {
         }
 
         function leaveInsert() {
+            if (multiEdit) {
+                syncMultiEdit()
+                multiEdit = null
+            }
             if (!replaying && pendingChange !== null) {
                 const change = pendingChange
                 change.insert = Vim.insertEdit(insertBase, editor.text, insertStart)
@@ -1270,6 +1286,7 @@ Item {
         }
 
         function exitVisual(position) {
+            clearMulti()
             lastVisual = {anchor: visualAnchor, cursor: visualCursor, line: visualLine}
             visualSync = true
             editor.deselect()
@@ -1429,9 +1446,187 @@ Item {
                 setCursor(bounds.start + inserted.length - 1)
         }
 
+        // "iw" and "aw" select the word under the moving end.
+        function selectWord(around) {
+            const text = editor.text
+            const word = Vim.innerWord(text, visualCursor, backend.isWordCharacter)
+            let end = word.end
+            if (around)
+                while (end < Vim.lineEnd(text, visualCursor) && (text[end] === " " || text[end] === "\t")) end += 1
+            if (end <= word.start) return
+            visualLine = false
+            visualAnchor = word.start
+            visualCursor = Vim.previousCharacter(text, end)
+            updateVisualSelection()
+        }
+
+        function clearMulti() {
+            if (multiStarts.length > 0) multiStarts = []
+        }
+
+        // "[c": adds the next match of the selection (whole words only when the
+        // selection is a whole word, so "user" skips "username") and moves to it.
+        function selectNextMatch() {
+            const text = editor.text
+            const isWord = backend.isWordCharacter
+            let starts = multiStarts
+            if (starts.length === 0) {
+                const bounds = visualBounds()
+                const needle = text.slice(bounds.start, bounds.end)
+                if (visualLine || needle === "" || needle.indexOf("\n") >= 0) {
+                    showMessage("[c needs a selection within one line", true)
+                    return
+                }
+                multiLength = needle.length
+                multiWhole = Vim.isWholeWord(text, bounds.start, needle.length, isWord)
+                starts = [bounds.start]
+            }
+            const needle = text.substr(starts[0], multiLength)
+            const last = starts[starts.length - 1]
+            let index = last
+            for (;;) {
+                index = multiWhole ? Vim.findWord(text, needle, index, true, isWord)
+                    : Vim.findForward(text, needle, index)
+                if (index < 0 || index === last) { index = -1; break }
+                // Matches never overlap, so each can change on its own.
+                if (starts.every(start => Math.abs(start - index) >= multiLength)) break
+            }
+            multiStarts = starts
+            if (index < 0) {
+                showMessage(starts.length === 1 ? "No other match" : "No more matches", true)
+                return
+            }
+            multiStarts = starts.concat([index])
+            visualAnchor = index
+            visualCursor = Vim.previousCharacter(text, index + multiLength)
+            updateVisualSelection()
+            showMessage(multiStarts.length + " matches selected")
+        }
+
+        // Removes every selected match; returns where each one was, in the new text.
+        function removeMatches() {
+            const starts = multiStarts.slice().sort((a, b) => a - b)
+            const length = multiLength
+            let primary = starts.indexOf(visualBounds().start)
+            if (primary < 0) primary = starts.length - 1
+            exitVisual(starts[primary])
+            pushUndo()
+            for (let i = starts.length - 1; i >= 0; --i) editor.remove(starts[i], starts[i] + length)
+            return {slots: starts.map((start, i) => start - i * length), primary: primary}
+        }
+
+        function deleteMatches() {
+            const needle = editor.text.substr(multiStarts[0], multiLength)
+            const count = multiStarts.length
+            const removed = removeMatches()
+            setRegister(needle, false)
+            setCursor(removed.slots[removed.primary])
+            showMessage(count + " matches deleted")
+        }
+
+        function changeMatches() {
+            const removed = removeMatches()
+            multiEdit = {base: editor.text, slots: removed.slots, primary: removed.primary, text: ""}
+            beginInsert(removed.slots[removed.primary], true)
+        }
+
+        // The text with `typed` at every match.
+        function composeMulti(edit, typed) {
+            let out = ""
+            let from = 0
+            for (const slot of edit.slots) {
+                out += edit.base.slice(from, slot) + typed
+                from = slot
+            }
+            return out + edit.base.slice(from)
+        }
+
+        // Copies what was typed at the cursor's match to the others. An edit
+        // outside that match ends the multi-change and keeps the text as is.
+        function syncMultiEdit() {
+            const edit = multiEdit
+            if (!edit) return
+            const text = editor.text
+            const old = edit.text
+            const expected = composeMulti(edit, old)
+            const headLength = edit.slots[edit.primary] + edit.primary * old.length
+            const tail = expected.slice(headLength + old.length)
+            if (text.length < headLength + tail.length || !text.startsWith(expected.slice(0, headLength))
+                || !text.endsWith(tail)) {
+                multiEdit = null
+                return
+            }
+            const typed = text.slice(headLength, text.length - tail.length)
+            if (typed === old) return
+            const offset = editor.cursorPosition - headLength
+            let same = 0
+            while (same < old.length && same < typed.length && old[same] === typed[same]) same += 1
+            let sameEnd = 0
+            while (sameEnd < old.length - same && sameEnd < typed.length - same
+                && old[old.length - 1 - sameEnd] === typed[typed.length - 1 - sameEnd]) sameEnd += 1
+            const inserted = typed.slice(same, typed.length - sameEnd)
+            for (let i = edit.slots.length - 1; i >= 0; --i) {
+                if (i === edit.primary) continue
+                const before = i - (edit.primary < i ? 1 : 0)
+                const at = edit.slots[i] + before * old.length + (edit.primary < i ? typed.length : 0) + same
+                editor.remove(at, at + old.length - same - sameEnd)
+                editor.insert(at, inserted)
+            }
+            multiEdit = Object.assign({}, edit, {text: typed})
+            const start = edit.slots[edit.primary] + edit.primary * typed.length
+            editor.cursorPosition = start + Math.max(0, Math.min(typed.length, offset))
+        }
+
+        // Highlights for the other matches: selected ones in Visual mode, and the
+        // mirrored text with its own cursor while typing.
+        readonly property var multiMarks: {
+            const text = editor.text
+            editor.cursorPosition
+            if (vimMode === "visual" && multiStarts.length > 1) {
+                const primary = visualBounds().start
+                return multiStarts.filter(start => start !== primary)
+                    .map(start => ({start: start, end: start + multiLength, cursor: -1}))
+            }
+            const edit = multiEdit
+            if (!edit || vimMode !== "insert") return []
+            const typed = edit.text
+            const offset = editor.cursorPosition - (edit.slots[edit.primary] + edit.primary * typed.length)
+            const marks = []
+            for (let i = 0; i < edit.slots.length; ++i) {
+                if (i === edit.primary) continue
+                const start = edit.slots[i] + i * typed.length
+                if (start + typed.length > text.length) return []
+                marks.push({start: start, end: start + typed.length,
+                    cursor: start + Math.max(0, Math.min(typed.length, offset))})
+            }
+            return marks
+        }
+
         function handleVisualKey(event) {
             const key = event.text
             if (event.key === Qt.Key_Escape) { exitVisual(); return }
+            if (vimPending === "[") {
+                vimPending = ""
+                vimCount = ""
+                if (key === "c") selectNextMatch()
+                return
+            }
+            if (vimPending === "i" || vimPending === "a") {
+                const around = vimPending === "a"
+                vimPending = ""
+                vimCount = ""
+                clearMulti()
+                if (key === "w") selectWord(around)
+                return
+            }
+            if (vimPending === "" && key === "[") { vimPending = "["; vimCount = ""; return }
+            if (vimPending === "" && multiStarts.length > 1) {
+                if (key === "c" || key === "s") { changeMatches(); return }
+                if (key === "d" || key === "x" || event.key === Qt.Key_Delete) { deleteMatches(); return }
+            }
+            // Anything else works on the current selection alone.
+            clearMulti()
+            if (vimPending === "" && (key === "i" || key === "a")) { vimPending = key; vimCount = ""; return }
             if (vimPending === "r") {
                 vimPending = ""
                 if (key.length > 0 && key.charCodeAt(0) >= 32) visualEdit(value => replaceAll(value, key))
@@ -1823,7 +2018,10 @@ Item {
                     Keys.priority: Keys.BeforeItem
                     Keys.onPressed: event => card.handleVimKey(event)
 
-                    onTextChanged: card.dirty = text !== card.savedText
+                    onTextChanged: {
+                        card.dirty = text !== card.savedText
+                        if (card.multiEdit) Qt.callLater(card.syncMultiEdit)
+                    }
                     onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
                     onSelectedTextChanged: card.syncVisualFromSelection()
                     // Moving the cursor during a mouse press would reset the drag
@@ -1908,6 +2106,37 @@ Item {
                         width: Math.max(8, blockMetrics.advanceWidth)
                         height: at.height
                         color: Qt.alpha(Theme.accent, 0.55)
+                    }
+
+                    // Other matches of "[c": highlighted, with a cursor while typing.
+                    Repeater {
+                        model: card.multiMarks
+                        delegate: Item {
+                            required property var modelData
+                            readonly property rect from: editor.positionToRectangle(modelData.start)
+                            readonly property rect to: editor.positionToRectangle(modelData.end)
+                            readonly property rect caret: modelData.cursor < 0 ? Qt.rect(0, 0, 0, 0)
+                                : editor.positionToRectangle(modelData.cursor)
+                            objectName: "note-multi-mark"
+                            z: -1
+
+                            Rectangle {
+                                x: parent.from.x
+                                y: parent.from.y
+                                width: parent.to.y > parent.from.y ? editor.width - parent.from.x
+                                    : parent.to.x - parent.from.x
+                                height: parent.from.height
+                                color: parent.modelData.cursor < 0 ? Theme.selected : Qt.alpha(Theme.accent, 0.18)
+                            }
+                            Rectangle {
+                                visible: parent.modelData.cursor >= 0
+                                x: parent.caret.x
+                                y: parent.caret.y
+                                width: 2
+                                height: parent.caret.height
+                                color: Theme.accent
+                            }
+                        }
                     }
                 }
 

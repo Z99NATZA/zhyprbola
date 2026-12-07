@@ -434,6 +434,64 @@ private slots:
         QCOMPARE(clipboard->text(), "one");
     }
 
+    void changesEveryMatchTogether() {
+        load("user username user\nmy user");
+        enableVim();
+        auto selected = [&] { return editor->property("selectedText").toString(); };
+        auto marks = [&] { return card->property("multiMarks").toList().size(); };
+
+        // viw selects the word under the cursor.
+        keys("viw");
+        QCOMPARE(mode(), "visual");
+        QCOMPARE(selected(), "user");
+
+        // [c adds the next whole-word match: "username" is skipped.
+        keys("[c");
+        QCOMPARE(selected(), "user");
+        QCOMPARE(editor->property("selectionStart").toInt(), 14);
+        keys("[c");
+        QCOMPARE(editor->property("selectionStart").toInt(), 22);
+        QCOMPARE(marks(), 2);
+        keys("[c"); // wraps to the first one, which is already selected
+        QCOMPARE(card->property("multiStarts").toList().size(), 3);
+
+        // c types into every match at once.
+        keys("c");
+        QCOMPARE(mode(), "insert");
+        QCOMPARE(text(), " username \nmy ");
+        keys("me");
+        QTRY_COMPARE(text(), "me username me\nmy me");
+        QCOMPARE(cursor(), 20); // after "me" on the last line
+        QCOMPARE(marks(), 2);
+        QTest::keyClick(window.get(), Qt::Key_Backspace);
+        keys("ember");
+        QTRY_COMPARE(text(), "member username member\nmy member");
+        escape();
+        QCOMPARE(mode(), "normal");
+        QCOMPARE(marks(), 0);
+        keys("x");
+        QCOMPARE(text(), "member username member\nmy membe");
+
+        // One undo restores every match.
+        keys("uu");
+        QCOMPARE(text(), "user username user\nmy user");
+
+        // d deletes every selected match.
+        keys("ggviw[cd");
+        QCOMPARE(text(), " username \nmy user");
+        QCOMPARE(QGuiApplication::clipboard()->text(), "user");
+
+        // Any other key drops the extra matches.
+        load("ab ab ab");
+        enableVim();
+        keys("viw[c");
+        QCOMPARE(marks(), 1);
+        keys("h");
+        QCOMPARE(marks(), 0);
+        keys("d");
+        QCOMPARE(text(), "ab b ab");
+    }
+
     void renameFieldUsesVimKeys() {
         load("body");
         enableVim();
