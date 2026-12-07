@@ -2189,6 +2189,16 @@ Item {
                 }
             }
             NoteMenuItem {
+                objectName: "note-copy-path"
+                text: "Copy path"
+                // Untitled notes have no path yet.
+                enabled: card.filePath !== ""
+                onTriggered: {
+                    backend.copyText(card.filePath)
+                    card.showMessage("Copied " + card.filePath)
+                }
+            }
+            NoteMenuItem {
                 objectName: "note-preview"
                 text: card.preview ? "Edit markdown" : "Preview markdown"
                 // Always listed; only Markdown files can be previewed.

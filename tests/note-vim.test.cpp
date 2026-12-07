@@ -1,5 +1,7 @@
 #include "../components/Backend.h"
 #include <QtTest>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -370,6 +372,38 @@ private slots:
         QCOMPARE(readFile(filePath("renamed.txt")), "body");
         QTRY_VERIFY(!panel->findChild<QObject *>("note-menu")->property("visible").toBool());
         QCOMPARE(backend->noteOpenFiles(), QStringList{filePath("renamed.txt")});
+    }
+
+    void contextMenuCopiesPath() {
+        auto *menu = panel->findChild<QObject *>("note-menu");
+        // Untitled notes have no path to copy.
+        QTest::mouseClick(window.get(), Qt::RightButton, Qt::NoModifier, QPoint(200, 200));
+        auto *copy = panel->findChild<QQuickItem *>("note-copy-path");
+        QTRY_VERIFY(copy && copy->isVisible());
+        QVERIFY(!copy->isEnabled());
+        QTest::keyClick(window.get(), Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        // A new note saved for the first time copies the path it was saved to.
+        editor->forceActiveFocus();
+        keys("draft");
+        QVERIFY(QMetaObject::invokeMethod(card, "writeTo", Q_ARG(QVariant, filePath("draft.md"))));
+        QGuiApplication::clipboard()->setText(QString());
+        QTest::mouseClick(window.get(), Qt::RightButton, Qt::NoModifier, QPoint(200, 200));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(copy->isEnabled());
+        click(copy);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), filePath("draft.md"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+
+        load("body");
+        QGuiApplication::clipboard()->setText(QString());
+        QTest::mouseClick(window.get(), Qt::RightButton, Qt::NoModifier, QPoint(200, 200));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(copy->isEnabled());
+        click(copy);
+        QTRY_COMPARE(QGuiApplication::clipboard()->text(), filePath("load.txt"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
     }
 
     void renameFieldUsesVimKeys() {

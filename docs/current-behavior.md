@@ -237,7 +237,8 @@ active one (note-last-file) are restored when the panel starts.
 Keys: Ctrl+N/Ctrl+T new tab, Ctrl+W close tab, Ctrl+Tab/Ctrl+PgDown next,
 Ctrl+Shift+Tab/Ctrl+PgUp previous, Ctrl+O open, Ctrl+S save, Ctrl+Shift+S save as.
 
-Right-click opens the menu: New, Open, Save, Save as, Rename, and Preview markdown
+Right-click opens the menu: New, Open, Save, Save as, Rename, Copy path (the
+file's full path to the clipboard; disabled for Untitled), and Preview markdown
 (always listed, disabled unless the file is Markdown); "Vim: on off" comes last (the inactive choice is faded) and
 clicking it toggles Vim without closing the menu. Rename (disabled for Untitled)
 keeps the menu open and shows an underline-only name field right below it; Enter

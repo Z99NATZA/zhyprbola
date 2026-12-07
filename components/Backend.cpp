@@ -9,6 +9,8 @@
 #include <QLocale>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QProcess>
@@ -1838,6 +1840,10 @@ void Backend::setNoteOpenFiles(const QStringList &paths) {
         || !writeDockConfig(QStringLiteral("note-open-files"), files.join(QLatin1Char('\n')))) return;
     m_noteOpenFiles = files;
     emit noteOpenFilesChanged();
+}
+
+void Backend::copyText(const QString &text) const {
+    if (QClipboard *clipboard = QGuiApplication::clipboard()) clipboard->setText(text);
 }
 
 QString Backend::localFilePath(const QString &pathOrUrl) const {
