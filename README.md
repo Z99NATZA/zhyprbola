@@ -1,10 +1,14 @@
 # zhyprbola
 
-![Zhyprbola](assets/zhyprbola-logo.png)
+<p>
+  <img src="assets/zhyprbola-logo.png" alt="Zhyprbola logo" width="49%">
+</p>
 
 <p>
   <img src="assets/zhyprbola-preview-v0_1_0.png" alt="Zhyprbola v0.1.0" width="49%">
-  <img src="assets/zhyprbola-preview.png" alt="Zhyprbola desktop preview" width="49%">
+  <img src="assets/zhyprbola-preview_01.png" alt="Zhyprbola desktop preview" width="49%">
+  <img src="assets/zhyprbola-preview_02.png" alt="Zhyprbola desktop preview" width="49%">
+  <img src="assets/zhyprbola-preview_03.png" alt="Zhyprbola desktop preview" width="49%">
 </p>
 
 ## Stack
