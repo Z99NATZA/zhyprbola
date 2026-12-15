@@ -40,26 +40,18 @@ sudo apt install gjs gir1.2-atspi-2.0 gir1.2-gtk-4.0
 
 ## Run
 
-```text
-Install
-==========
-
-Build the QML panel host, install the local GNOME extension, and enable the dock.
-
-Reload
-----------
-
-The dock may appear immediately. If GNOME does not load the updated extension,
-log out and back in. Some sessions or machines may need that after each update.
-```
-
 ```bash
+# ---------- bash ---------- #
+
+# Build, install, and enable the dock; if it doesn't update, log out and back in
 make dock
 ```
 
-## Dock
+## Optional
 
 ```bash
+# ---------- bash ---------- #
+
 # Run these commands from the project directory.
 
 # Disable the dock while keeping the extension installed
@@ -69,15 +61,9 @@ make dock-disable
 make dock-enable
 
 # Uninstall the local GNOME extension
+# Removing the dock keeps the project files and settings in ~/.config/zhyprbola.
+# Run `make dock` to build, reinstall, and enable it again.
 make dock-remove
-```
-
-```text
-Removal
-==========
-
-Removing the dock keeps the project files and settings in ~/.config/zhyprbola.
-Run make dock to build, reinstall, and enable it again.
 ```
 
 ## Documentation
