@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+
+import fcntl
+import json
+import os
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def read_settings(directory, names):
+    settings = {}
+    for name in names:
+        path = directory / name
+        if path.is_symlink() or path.is_file():
+            settings[name] = path
+        elif path.exists():
+            raise ValueError(f"Expected a settings file at {path}")
+        else:
+            settings[name] = None
+    return settings
+
+
+def copy_settings(settings, directory):
+    directory.mkdir(mode=0o700)
+    for name, source in settings.items():
+        if source is not None:
+            shutil.copy2(source, directory / name, follow_symlinks=False)
+
+
+def install_settings(profile, config):
+    if config.is_symlink() or (config.exists() and any(config.iterdir())):
+        return
+    config.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".zhyprbola-", dir=config.parent) as staging:
+        prepared = Path(staging) / "settings"
+        copy_settings(profile, prepared)
+        os.rename(prepared, config)
+    print(f"Installed default dock settings in {config}")
+
+
+def save_backup(settings, backups):
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    backup = backups / f"before-override-{stamp}"
+    with TemporaryDirectory(prefix=".backup-", dir=backups) as staging:
+        directory = Path(staging) / "snapshot"
+        directory.mkdir(mode=0o700)
+        copy_settings(settings, directory / "files")
+        present = {name: source is not None for name, source in settings.items()}
+        (directory / "settings.json").write_text(json.dumps(present) + "\n")
+        os.rename(directory, backup)
+    return backup
+
+
+def read_backup(backup, names):
+    present = json.loads((backup / "settings.json").read_text())
+    if (not isinstance(present, dict) or not present or not set(present) <= names
+            or any(type(value) is not bool for value in present.values())):
+        raise ValueError(f"Invalid settings list in {backup}")
+    settings = read_settings(backup / "files", present)
+    if any((settings[name] is not None) != exists for name, exists in present.items()):
+        raise ValueError(f"Incomplete dock settings backup at {backup}")
+    return settings
+
+
+def replace_setting(staged, target):
+    if staged.is_file() or staged.is_symlink():
+        os.replace(staged, target)
+    else:
+        target.unlink(missing_ok=True)
+
+
+def apply_settings(config, desired, previous):
+    # Prepare both versions on the config filesystem before replacing any files.
+    config.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with TemporaryDirectory(prefix=".dock-settings-", dir=config) as staging:
+        before = Path(staging) / "before"
+        after = Path(staging) / "after"
+        copy_settings(previous, before)
+        copy_settings(desired, after)
+        applied = []
+        try:
+            for name in desired:
+                replace_setting(after / name, config / name)
+                applied.append(name)
+        except (OSError, KeyboardInterrupt):
+            for name in reversed(applied):
+                replace_setting(before / name, config / name)
+            raise
+
+
+def main(action):
+    os.umask(0o077)
+    root = Path(__file__).resolve().parent.parent
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "zhyprbola"
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "zhyprbola"
+    backups = state / "settings-backups"
+    profile = {path.name: path for path in sorted((root / "defaults/dock-settings").iterdir())
+               if path.is_file() and not path.name.startswith(".")}
+    if not profile:
+        raise ValueError("The default dock settings are missing")
+
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "dock-settings.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "install":
+            install_settings(profile, config)
+        elif action == "override":
+            previous = read_settings(config, profile)
+            if all(path is not None and not path.is_symlink()
+                   and path.read_bytes() == profile[name].read_bytes()
+                   for name, path in previous.items()):
+                print("Dock settings already match the defaults")
+                return
+            backups.mkdir(exist_ok=True)
+            backup = save_backup(previous, backups)
+            print(f"Backed up dock settings to {backup}", flush=True)
+            apply_settings(config, profile, previous)
+            print(f"Applied default dock settings in {config}")
+        else:
+            backup = max(backups.glob("before-override-*"), default=None)
+            if backup is None:
+                raise ValueError(f"No dock settings backup found in {backups}")
+            restored = read_backup(backup, profile.keys())
+            apply_settings(config, restored, read_settings(config, restored))
+            print(f"Restored dock settings from {backup}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("install", "override", "restore"):
+        sys.exit("Usage: dock-settings {install|override|restore}")
+    try:
+        main(sys.argv[1])
+    except (OSError, ValueError) as error:
+        sys.exit(f"dock-settings: {error}")

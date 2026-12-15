@@ -25,7 +25,7 @@ Build:   qmake6 + make
 ```bash
 # Debian/Ubuntu base tools
 sudo apt install qt6-base-dev qt6-declarative-dev qmake6 gnome-shell-extensions \
-    libxkbcommon-dev libglib2.0-dev acl
+    libxkbcommon-dev libglib2.0-dev acl python3
 
 # Optional runtime helpers
 sudo apt install qml6-module-qtquick-controls playerctl cava network-manager bluez
@@ -45,7 +45,12 @@ sudo apt install gjs gir1.2-atspi-2.0 gir1.2-gtk-4.0
 
 # Build, install, and enable the dock; if it doesn't update, log out and back in
 make dock
+
+# `make dock` copies the default settings on a fresh install and keeps any
+# existing configuration.
 ```
+
+[Default settings](defaults/dock-settings)
 
 ## Optional
 
@@ -53,6 +58,12 @@ make dock
 # ---------- bash ---------- #
 
 # Run these commands from the project directory.
+
+# Install the dock and apply the defaults after backing up the current settings
+make dock-override-settings
+
+# Restore the settings from the latest override backup
+make dock-restore-settings
 
 # Disable the dock while keeping the extension installed
 make dock-disable

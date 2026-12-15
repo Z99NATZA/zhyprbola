@@ -1,5 +1,9 @@
 # Docs format
-- under is example
+
+```text
+Use fenced blocks for prose, commands, and tables. Place headings and
+standalone links outside the fences.
+```
 
 # Header
 
@@ -53,10 +57,12 @@ command
 
 ## Table
 
+```text
 | Col | Col | Col | Col |
 |---|---|---|---|
 | Value | Value | Value | Value |
 | Value | Value | Value | Value |
+```
 
-Example [Link](docs/README.md)
+[Documentation index](README.md)
 

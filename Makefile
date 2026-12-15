@@ -1,4 +1,4 @@
-.PHONY: run-panel install-app dock dock-enable dock-disable dock-remove check build
+.PHONY: run-panel install-app dock dock-override-settings dock-restore-settings dock-enable dock-disable dock-remove check build
 
 QMLLINT := $(shell command -v qmllint || command -v /usr/lib/qt6/bin/qmllint)
 
@@ -19,7 +19,16 @@ run-panel: install-app
 dock: build
 	./scripts/install-app
 	./scripts/install-extension
+	./scripts/dock-settings $(if $(filter dock-override-settings,$(MAKECMDGOALS)),override,install)
 	./scripts/enable-dock
+
+dock-override-settings: dock
+
+dock-restore-settings:
+	./scripts/dock-settings restore
+	@if gnome-extensions list --active 2>/dev/null | grep -Fxq 'zhyprbola@znnn.local'; then \
+		./scripts/enable-dock; \
+	fi
 
 dock-enable:
 	./scripts/enable-dock
