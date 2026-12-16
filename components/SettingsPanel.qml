@@ -1107,6 +1107,13 @@ Item {
             active: backend.dockUngroupWindows
             onToggled: backend.setDockUngroupWindows(!active)
         }
+
+        SettingsToggle {
+            objectName: "dock-autohide"
+            title: "Auto-hide"
+            active: backend.dockAutohide
+            onToggled: backend.setDockAutohide(!active)
+        }
     }
 
     component OpacityControl: Item {

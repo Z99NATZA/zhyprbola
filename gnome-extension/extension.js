@@ -11,6 +11,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {AppMenu} from 'resource:///org/gnome/shell/ui/appMenu.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Keyboard from 'resource:///org/gnome/shell/ui/status/keyboard.js';
@@ -37,6 +38,15 @@ const DOCK_CONFIG = Object.freeze({
     buttonSize: 27,
     groupSpacing: 4,
     padding: 4,
+});
+// Auto-hide reveals the dock when the pointer keeps pushing into its screen
+// edge, with the same pressure GNOME uses for the hot corner.
+const DOCK_AUTOHIDE = Object.freeze({
+    pressureThreshold: 100, // px of pointer push
+    pressureTimeout: 1000, // ms
+    hideDelay: 500, // ms after the pointer leaves
+    checkInterval: 100, // ms
+    duration: 200, // ms slide
 });
 const QUICK_MENU_CONFIG = Object.freeze({
     maxColumns: 5,
@@ -229,6 +239,8 @@ export default class ZhyprbolaExtension extends Extension {
             GLib.get_user_config_dir(), 'zhyprbola', 'dock-bg-opacity']);
         this._dockUngroupWindowsPath = GLib.build_filenamev([
             GLib.get_user_config_dir(), 'zhyprbola', 'dock-ungroup-windows']);
+        this._dockAutohidePath = GLib.build_filenamev([
+            GLib.get_user_config_dir(), 'zhyprbola', 'dock-autohide']);
         this._useWallpaperPath = GLib.build_filenamev([
             GLib.get_user_config_dir(), 'zhyprbola', 'use-wallpaper']);
         this._edgeEnabledPath = GLib.build_filenamev([
@@ -265,6 +277,8 @@ export default class ZhyprbolaExtension extends Extension {
         this._dockPosition = this._readDockPosition();
         this._dockBgOpacity = this._readDockBgOpacity();
         this._dockUngroupWindows = this._readDockUngroupWindows();
+        this._dockAutohide = this._readDockAutohide();
+        this._dockRevealed = !this._dockAutohide;
         this._useWallpaper = this._readUseWallpaper();
         this._edgeEnabled = this._readEdgeEnabled();
         this._edgePosition = this._readEdgePosition();
@@ -303,10 +317,10 @@ export default class ZhyprbolaExtension extends Extension {
             ['bash', GLib.build_filenamev([this.path, 'panel-command.sh']), 'screenshots', '--resident'],
             Gio.SubprocessFlags.NONE),
             () => (THEMES.find(theme => theme.name === this._themeName) ?? THEMES[0]).iconColor,
-            () => this._dockPosition, () => DOCK_CONFIG.buttonSize);
+            () => this._dockPosition, () => this._dockEdgeOffset());
         this._showDesktopEdge = new ShowDesktopEdge(() => this._toggleDesktop(),
             () => (THEMES.find(theme => theme.name === this._themeName) ?? THEMES[0]).iconColor,
-            () => this._dockPosition, () => DOCK_CONFIG.buttonSize);
+            () => this._dockPosition, () => this._dockEdgeOffset());
         this._updateShowDesktopState();
         this._dateTimeTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             this._refreshDateTimeLabels();
@@ -539,7 +553,7 @@ export default class ZhyprbolaExtension extends Extension {
         this._refreshAppGroups();
 
         Main.layoutManager.addChrome(this._dock, {
-            affectsStruts: true,
+            affectsStruts: !this._dockAutohide,
             trackFullscreen: true,
         });
         this._showDesktopButton = new St.Button({
@@ -555,7 +569,134 @@ export default class ZhyprbolaExtension extends Extension {
             affectsStruts: false,
             trackFullscreen: true,
         });
+        this._dockRevealed = !this._dockAutohide;
+        this._applyDockReveal(0);
         this._layoutDock();
+    }
+
+    _dockEdgeOffset() {
+        return this._dockRevealed ? DOCK_CONFIG.buttonSize : 0;
+    }
+
+    // Hidden: slide the dock and its corner button just past the screen edge.
+    _applyDockReveal(duration) {
+        const vertical = [DockPosition.LEFT, DockPosition.RIGHT].includes(this._dockPosition);
+        const sign = [DockPosition.LEFT, DockPosition.TOP].includes(this._dockPosition) ? -1 : 1;
+        const property = vertical ? 'translation_x' : 'translation_y';
+        const value = this._dockRevealed ? 0 : sign * DOCK_CONFIG.buttonSize;
+        for (const actor of [this._dock, this._showDesktopButton]) {
+            if (!actor)
+                continue;
+            if (duration > 0) {
+                actor.ease({[property]: value, duration,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            } else {
+                actor.remove_all_transitions();
+                actor[property] = value;
+            }
+        }
+        this._screenshotEdge?.layout({duration});
+        this._showDesktopEdge?.layout({duration});
+    }
+
+    _updateDockBarrier() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        let geometry = null;
+        if (this._dockAutohide && this._dock && monitor) {
+            const {x, y, width, height} = monitor;
+            geometry = {
+                [DockPosition.BOTTOM]: {x1: x, x2: x + width, y1: y + height, y2: y + height,
+                    directions: Meta.BarrierDirection.NEGATIVE_Y},
+                [DockPosition.TOP]: {x1: x, x2: x + width, y1: y, y2: y,
+                    directions: Meta.BarrierDirection.POSITIVE_Y},
+                [DockPosition.LEFT]: {x1: x, x2: x, y1: y, y2: y + height,
+                    directions: Meta.BarrierDirection.POSITIVE_X},
+                [DockPosition.RIGHT]: {x1: x + width, x2: x + width, y1: y, y2: y + height,
+                    directions: Meta.BarrierDirection.NEGATIVE_X},
+            }[this._dockPosition] ?? null;
+        }
+        const key = geometry ? JSON.stringify(geometry) : '';
+        if (key === (this._dockBarrierKey ?? ''))
+            return;
+        this._destroyDockBarrier();
+        if (!geometry)
+            return;
+        try {
+            this._dockPressure = new Layout.PressureBarrier(DOCK_AUTOHIDE.pressureThreshold,
+                DOCK_AUTOHIDE.pressureTimeout, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
+            this._dockPressure.connect('trigger', () => {
+                if (!Main.layoutManager.primaryMonitor?.inFullscreen)
+                    this._revealDock();
+            });
+            this._dockBarrier = new Meta.Barrier({backend: global.backend, ...geometry});
+            this._dockPressure.addBarrier(this._dockBarrier);
+            // Once revealed, let the pointer through to a neighbouring monitor.
+            this._dockBarrier.connect('hit', (barrier, event) => {
+                if (this._dockRevealed)
+                    barrier.release(event);
+            });
+            this._dockBarrierKey = key;
+        } catch (error) {
+            logError(error, 'Failed to create the dock auto-hide barrier');
+            this._destroyDockBarrier();
+        }
+    }
+
+    _destroyDockBarrier() {
+        if (this._dockBarrier) {
+            this._dockPressure?.removeBarrier(this._dockBarrier);
+            this._dockBarrier.destroy();
+            this._dockBarrier = null;
+        }
+        this._dockPressure?.destroy();
+        this._dockPressure = null;
+        this._dockBarrierKey = '';
+    }
+
+    _revealDock() {
+        if (!this._dockAutohide || !this._dock)
+            return;
+        this._dockLastActive = GLib.get_monotonic_time();
+        if (!this._dockRevealed) {
+            this._dockRevealed = true;
+            this._applyDockReveal(DOCK_AUTOHIDE.duration);
+        }
+        if (this._dockHideWatchId)
+            return;
+        this._dockHideWatchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
+            DOCK_AUTOHIDE.checkInterval, () => {
+                if (!this._dock || !this._dockAutohide || !this._dockRevealed) {
+                    this._dockHideWatchId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                const now = GLib.get_monotonic_time();
+                if (this._dockKeepsRevealed()) {
+                    this._dockLastActive = now;
+                    return GLib.SOURCE_CONTINUE;
+                }
+                if (now - this._dockLastActive < DOCK_AUTOHIDE.hideDelay * 1000)
+                    return GLib.SOURCE_CONTINUE;
+                this._dockHideWatchId = 0;
+                this._dockRevealed = false;
+                this._applyDockReveal(DOCK_AUTOHIDE.duration);
+                return GLib.SOURCE_REMOVE;
+            });
+    }
+
+    // Stay out while the pointer is on the dock or a handle it pushed, a dock
+    // menu is open, or a dock item is pressed or dragged.
+    _dockKeepsRevealed() {
+        if (this._dockInteractions.size > 0 || this._menuManager?.activeMenu)
+            return true;
+        const [px, py] = global.get_pointer();
+        return [this._dock, this._showDesktopButton, this._screenshotEdge?.actor,
+            this._showDesktopEdge?.actor].some(actor => {
+            if (!actor?.visible)
+                return false;
+            const [x, y] = actor.get_transformed_position();
+            const [width, height] = actor.get_transformed_size();
+            return px >= x && px < x + width && py >= y && py < y + height;
+        });
     }
 
     _isComponentWindow(window) {
@@ -1369,6 +1510,15 @@ export default class ZhyprbolaExtension extends Extension {
         }
     }
 
+    _readDockAutohide() {
+        try {
+            const [, contents] = GLib.file_get_contents(this._dockAutohidePath);
+            return new TextDecoder().decode(contents).trim() === 'true';
+        } catch (_) {
+            return false;
+        }
+    }
+
     _readUseWallpaper() {
         try {
             const [, contents] = GLib.file_get_contents(this._useWallpaperPath);
@@ -1970,6 +2120,7 @@ export default class ZhyprbolaExtension extends Extension {
         const position = this._readDockPosition();
         const bgOpacity = this._readDockBgOpacity();
         const dockUngroupWindows = this._readDockUngroupWindows();
+        const dockAutohide = this._dockAutohidePath ? this._readDockAutohide() : this._dockAutohide;
         const useWallpaper = this._readUseWallpaper();
         const edgeEnabled = this._readEdgeEnabled();
         const edgePosition = this._readEdgePosition();
@@ -1987,6 +2138,8 @@ export default class ZhyprbolaExtension extends Extension {
         const positionChanged = position !== this._dockPosition;
         const bgOpacityChanged = bgOpacity !== this._dockBgOpacity;
         const dockUngroupWindowsChanged = dockUngroupWindows !== this._dockUngroupWindows;
+        // Struts are fixed when the dock is added as chrome, so a mode change rebuilds it.
+        const dockAutohideChanged = dockAutohide !== this._dockAutohide;
         const wallpaperChanged = useWallpaper !== this._useWallpaper;
         const edgeChanged = edgeEnabled !== this._edgeEnabled ||
             edgePosition !== this._edgePosition;
@@ -2006,6 +2159,7 @@ export default class ZhyprbolaExtension extends Extension {
         this._dockPosition = position;
         this._dockBgOpacity = bgOpacity;
         this._dockUngroupWindows = dockUngroupWindows;
+        this._dockAutohide = dockAutohide;
         this._useWallpaper = useWallpaper;
         this._edgeEnabled = edgeEnabled;
         this._edgePosition = edgePosition;
@@ -2018,7 +2172,8 @@ export default class ZhyprbolaExtension extends Extension {
         this._connectionRefreshToken = connectionRefreshToken;
 
         this._handlePanelRequest();
-        if (positionChanged || groupsChanged || componentsChanged || dockUngroupWindowsChanged || layoutChanged)
+        if (positionChanged || groupsChanged || componentsChanged || dockUngroupWindowsChanged ||
+            dockAutohideChanged || layoutChanged)
             this._rebuildDock();
         else if (themeChanged)
             this._applyTheme();
@@ -2258,7 +2413,7 @@ export default class ZhyprbolaExtension extends Extension {
 
         // Attach the spectrum baseline to the dock instead of reserving a
         // second fixed margin inside the spectrum window.
-        if (this._dock && this._edgePosition === this._dockPosition) {
+        if (this._dock && !this._dockAutohide && this._edgePosition === this._dockPosition) {
             switch (this._edgePosition) {
             case DockPosition.LEFT:
                 x = this._dock.get_x() + this._dock.get_width();
@@ -2370,6 +2525,12 @@ export default class ZhyprbolaExtension extends Extension {
     _destroyDock() {
         if (!this._dock)
             return;
+
+        this._destroyDockBarrier();
+        if (this._dockHideWatchId) {
+            GLib.source_remove(this._dockHideWatchId);
+            this._dockHideWatchId = 0;
+        }
 
         if (this._panelGeometryLaterId) {
             global.compositor.get_laters().remove(this._panelGeometryLaterId);
@@ -3885,6 +4046,7 @@ export default class ZhyprbolaExtension extends Extension {
             vertical ? x : monitor.x + monitor.width - SHOW_DESKTOP_SIZE,
             vertical ? monitor.y + monitor.height - SHOW_DESKTOP_SIZE : y);
         this._layoutEdgeSpectrum();
+        this._updateDockBarrier();
         this._queuePanelAnimationTargets();
     }
 }

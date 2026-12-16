@@ -177,6 +177,29 @@ test('show desktop sizes rotate on horizontal edges and avoid the dock side', ()
     {x: 4405, y: 1401, width: 75, height: 12});
 });
 
+test('an auto-hidden dock pushes the handles in step with its slide', () => {
+    const {context, monitor, edge, configure, configureDesktop} = fixture();
+    let offset = 0;
+    const handle = new context.ShowDesktopEdge(() => {}, () => '#be345f',
+        () => 'bottom', () => offset);
+    configure({side: 'bottom', alignment: '3'});
+    configureDesktop({position: 'bottom', width: 'sm', height: 'sm', alignment: '1'});
+    const bottom = monitor.y + monitor.height - 5;
+    assert.equal(handle._button.y, bottom, 'hidden dock leaves the handle on the edge');
+
+    for (const button of [handle._button, edge._button])
+        button.ease = function (options) { this.eased = options; };
+    edge._getDockPosition = () => 'bottom';
+    edge._getDockThickness = () => offset;
+    offset = 27;
+    handle.layout({duration: 200});
+    edge.layout({duration: 200});
+    assert.deepEqual({y: handle._button.eased.y, duration: handle._button.eased.duration},
+        {y: bottom - 27, duration: 200});
+    assert.equal(edge._button.eased.y, bottom - 27);
+    assert.equal(handle._button.y, bottom, 'the slide animates instead of jumping');
+});
+
 test('edge handles form a compact centered group inside a slot and can swap order', () => {
     const {context, monitor} = fixture();
     const screenshots = {side: 'left', alignment: '3'};

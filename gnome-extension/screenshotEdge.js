@@ -48,6 +48,19 @@ function clampGeometry(geometry, monitor) {
     return geometry;
 }
 
+// An auto-hidden dock pushes the handles in step with its slide.
+function placeHandle(button, geometry, duration) {
+    button.set_size(geometry.width, geometry.height);
+    if (duration > 0) {
+        button.ease({x: geometry.x, y: geometry.y, duration,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        return;
+    }
+    button.remove_transition?.('x');
+    button.remove_transition?.('y');
+    button.set_position(geometry.x, geometry.y);
+}
+
 export function edgeHandleGeometries(monitor, screenshots = {}, settings = {},
     dockPosition = 'bottom', dockThickness = 27) {
     const screenshotSide = ['left', 'right', 'top', 'bottom'].includes(screenshots.side)
@@ -144,7 +157,11 @@ export class ShowDesktopEdge {
         this._updateOpacity();
     }
 
-    layout() {
+    get actor() {
+        return this._button;
+    }
+
+    layout({duration = 0} = {}) {
         this._button.set_style(`background-color: ${this._getAccent()};`);
         let screenshots = {};
         let settings = {};
@@ -161,8 +178,7 @@ export class ShowDesktopEdge {
             return;
         const geometry = showDesktopEdgeGeometry(monitor, settings, screenshots,
             this._getDockPosition(), this._getDockThickness());
-        this._button.set_position(geometry.x, geometry.y);
-        this._button.set_size(geometry.width, geometry.height);
+        placeHandle(this._button, geometry, duration);
     }
 
     destroy() {
@@ -305,7 +321,11 @@ export class ScreenshotEdge {
         return global.display.list_all_windows().find(window => window.get_title() === TITLE);
     }
 
-    layout() {
+    get actor() {
+        return this._button;
+    }
+
+    layout({duration = 0} = {}) {
         this._button.set_style(`background-color: ${this._getAccent()};`);
         let saved = {};
         let showDesktop = {};
@@ -326,9 +346,10 @@ export class ScreenshotEdge {
         const geometry = edgeHandleGeometries(monitor, saved, showDesktop,
             this._getDockPosition(), this._getDockThickness()).screenshots;
         this._handleGeometry = geometry;
-        this._button.set_position(geometry.x, geometry.y);
-        this._button.set_size(geometry.width, geometry.height);
-        const window = this._window();
+        placeHandle(this._button, geometry, duration);
+        // A dock slide only moves the handle across the edge; the open
+        // window keeps its place.
+        const window = duration > 0 ? null : this._window();
         if (window && this._desiredOpen)
             this._place(window);
     }

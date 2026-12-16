@@ -54,7 +54,13 @@ Quick menu:   inside the Components popup
 Cards show icons and names. Click a card to choose its destination, or drag to
 move/reorder it. Dragging near the viewport edge scrolls the layout editor.
 Settings -> Dock also links to the layout editor, alongside position, ungrouping,
-and dock opacity. Pinned apps and Running apps can be hidden and restored like
+auto-hide, and dock opacity.
+Auto-hide (off by default) slides the dock past its screen edge and gives maximized
+windows the full screen. Pushing the pointer into that edge (GNOME hot-corner
+pressure: 100 px within 1 s) slides it back; it hides 0.5 s after the pointer
+leaves, but stays while a dock menu is open or an item is pressed or dragged.
+Screenshots and Show Desktop handles on the same edge slide with it. The edge
+spectrum stays on the screen edge instead of attaching to the dock. Pinned apps and Running apps can be hidden and restored like
 other items. Settings always remains on the dock, in any region.
 
 Sound, Brightness, Battery, and Key Visualizer start in Quick.

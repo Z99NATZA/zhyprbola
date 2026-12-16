@@ -70,6 +70,7 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList dockQuickComponents READ dockQuickComponents NOTIFY dockSettingsChanged)
     Q_PROPERTY(QVariantMap dockLayout READ dockLayout NOTIFY dockSettingsChanged)
     Q_PROPERTY(bool dockUngroupWindows READ dockUngroupWindows NOTIFY dockSettingsChanged)
+    Q_PROPERTY(bool dockAutohide READ dockAutohide NOTIFY dockSettingsChanged)
     Q_PROPERTY(bool useWallpaper READ useWallpaper NOTIFY dockSettingsChanged)
     Q_PROPERTY(QVariantMap showDesktopEdgeSettings READ showDesktopEdgeSettings
         NOTIFY showDesktopEdgeSettingsChanged)
@@ -147,6 +148,7 @@ public:
     QStringList dockQuickComponents() const { return m_dockQuickComponents; }
     QVariantMap dockLayout() const { return m_dockLayout; }
     bool dockUngroupWindows() const { return m_dockUngroupWindows; }
+    bool dockAutohide() const { return m_dockAutohide; }
     bool useWallpaper() const { return m_useWallpaper; }
     QVariantMap showDesktopEdgeSettings() const { return m_showDesktopEdgeSettings; }
     int radialSpectrumSize() const { return m_radialSpectrumSize; }
@@ -206,6 +208,7 @@ public:
         const QString &beforeKey);
     Q_INVOKABLE void openDockComponent(const QString &key);
     Q_INVOKABLE void setDockUngroupWindows(bool enabled);
+    Q_INVOKABLE void setDockAutohide(bool enabled);
     Q_INVOKABLE void setUseWallpaper(bool enabled);
     Q_INVOKABLE void setShowDesktopEdgeSetting(const QString &key, const QVariant &value);
     Q_INVOKABLE void moveEdgeHandle(const QString &key, const QString &alignment,
@@ -429,6 +432,7 @@ private:
     QStringList m_dockQuickComponents;
     QVariantMap m_dockLayout;
     bool m_dockUngroupWindows = false;
+    bool m_dockAutohide = false;
     bool m_useWallpaper = false;
     QFileSystemWatcher m_showDesktopEdgeWatcher;
     QVariantMap m_showDesktopEdgeSettings;

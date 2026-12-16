@@ -574,6 +574,9 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
     QFile dockUngroupWindowsFile(dockConfigPath(QStringLiteral("dock-ungroup-windows")));
     if (dockUngroupWindowsFile.open(QIODevice::ReadOnly))
         m_dockUngroupWindows = dockUngroupWindowsFile.readAll().trimmed() == "true";
+    QFile dockAutohideFile(dockConfigPath(QStringLiteral("dock-autohide")));
+    if (dockAutohideFile.open(QIODevice::ReadOnly))
+        m_dockAutohide = dockAutohideFile.readAll().trimmed() == "true";
     QFile dockGroupsFile(dockConfigPath(QStringLiteral("dock-groups")));
     if (dockGroupsFile.open(QIODevice::ReadOnly)) {
         static const QStringList names = {QStringLiteral("apps"), QStringLiteral("running"),
@@ -1625,6 +1628,14 @@ void Backend::setDockUngroupWindows(bool enabled) {
     if (!writeDockConfig(QStringLiteral("dock-ungroup-windows"),
             enabled ? QStringLiteral("true") : QStringLiteral("false"))) return;
     m_dockUngroupWindows = enabled;
+    emit dockSettingsChanged();
+}
+
+void Backend::setDockAutohide(bool enabled) {
+    if (enabled == m_dockAutohide) return;
+    if (!writeDockConfig(QStringLiteral("dock-autohide"),
+            enabled ? QStringLiteral("true") : QStringLiteral("false"))) return;
+    m_dockAutohide = enabled;
     emit dockSettingsChanged();
 }
 
