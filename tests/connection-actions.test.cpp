@@ -82,6 +82,7 @@ esac
 echo "$*" >> "$RADIO_TEST_STATE-rfkill"
 if [ "$RADIO_TEST_RFKILL_FAIL" = yes ]; then exit 1; fi
 if [ "$1" = unblock ] && [ "$2" = bluetooth ]; then echo no > "$RADIO_TEST_STATE-blocked"; fi
+if [ "$1" = block ] && [ "$2" = bluetooth ]; then echo yes > "$RADIO_TEST_STATE-blocked"; fi
 )shell", true);
         write("nmcli", R"shell(#!/bin/sh
 case "$*" in
@@ -172,9 +173,16 @@ esac
         QFile refreshRequest(directory.filePath("zhyprbola/connection-refresh"));
         QVERIFY(refreshRequest.open(QIODevice::ReadOnly));
         QVERIFY(!refreshRequest.readAll().trimmed().isEmpty());
+        // Off must survive the adapter reappearing, so it is also soft-blocked.
+        QFile blocked(directory.filePath("state-blocked"));
+        QVERIFY(blocked.open(QIODevice::ReadOnly));
+        QCOMPARE(blocked.readAll(), QByteArray("yes\n"));
         backend.setBluetoothEnabled(true);
         QTRY_VERIFY(!state(backend, "bluetooth").value("busy").toBool());
         QVERIFY(backend.bluetoothEnabled());
+        QFile rfkill(directory.filePath("state-rfkill"));
+        QVERIFY(rfkill.open(QIODevice::ReadOnly));
+        QCOMPARE(rfkill.readAll(), QByteArray("block bluetooth\nunblock bluetooth\n"));
         backend.setWifiEnabled(false);
         QVERIFY(state(backend, "wifi").value("busy").toBool());
         QTRY_VERIFY(!state(backend, "wifi").value("busy").toBool());
@@ -190,6 +198,10 @@ esac
         QVERIFY(!state(backend, "bluetooth").value("success").toBool());
         QVERIFY(state(backend, "bluetooth").value("message").toString().contains("NotAuthorized"));
         QVERIFY(backend.bluetoothEnabled());
+        // A failed power-off must not soft-block the radio behind the user's back.
+        QFile rfkill(directory.filePath("state-rfkill"));
+        QVERIFY(rfkill.open(QIODevice::ReadOnly));
+        QCOMPARE(rfkill.readAll(), QByteArray());
     }
     void openingPanelsUsesCachedResultsWithoutScanning() {
         Backend backend;

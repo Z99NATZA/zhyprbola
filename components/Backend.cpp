@@ -2532,7 +2532,14 @@ void Backend::runConnectionCommand(const QString &radio, const QString &action,
         process->setProperty("timedOut", true);
         process->kill();
     });
-    const auto finish = [this, process, timeout, radio, action, expectedPower](bool success) {
+    // bluetoothctl only powers the adapter down. BlueZ AutoEnable powers it
+    // up again whenever the adapter reappears: on resume, at boot, or when a
+    // USB dongle resets right after power-off. A soft block, as GNOME's own
+    // switch uses, keeps it off; rfkill applies it to adapters that reappear
+    // and systemd-rfkill restores it at boot.
+    const bool blockAfter = radio == QLatin1String("bluetooth") && expectedPower == 0
+        && !QStandardPaths::findExecutable(QStringLiteral("rfkill")).isEmpty();
+    const auto finish = [this, process, timeout, radio, action, expectedPower, blockAfter](bool success) {
         if (process->property("actionFinished").toBool()) return;
         process->setProperty("actionFinished", true);
         timeout->stop();
@@ -2543,48 +2550,56 @@ void Backend::runConnectionCommand(const QString &radio, const QString &action,
             QStringLiteral("Failed|No default controller|not available|NotReady|NotAuthorized"),
             QRegularExpression::CaseInsensitiveOption));
         success = success && !timedOut && !bluezFailed;
-        // Wake the Shell dock as soon as the power command exits. Its own
-        // status query is authoritative and does not need to wait while this
-        // panel rebuilds device details.
-        if (expectedPower >= 0)
-            writeDockConfig(QStringLiteral("connection-refresh"), timestamp());
-        refreshRadio(radio, [this, process, radio, action, expectedPower, success, output, timedOut]() mutable {
-            if (expectedPower >= 0) {
-                const bool powered = radio == QLatin1String("wifi") ? m_wifiEnabled : m_bluetoothEnabled;
-                // The observed radio state is authoritative. In particular,
-                // rfkill can finish enabling Bluetooth while bluetoothctl briefly
-                // reports Busy as the controller reinitializes.
-                success = powered == (expectedPower == 1);
-            }
-            if (success && action == QLatin1String("scan")) {
+        const auto report = [this, process, radio, action, expectedPower, success, output, timedOut]() {
+            // Wake the Shell dock as soon as the power command exits. Its own
+            // status query is authoritative and does not need to wait while this
+            // panel rebuilds device details.
+            if (expectedPower >= 0)
+                writeDockConfig(QStringLiteral("connection-refresh"), timestamp());
+            refreshRadio(radio, [this, process, radio, action, expectedPower, success, output, timedOut]() mutable {
+                if (expectedPower >= 0) {
+                    const bool powered = radio == QLatin1String("wifi") ? m_wifiEnabled : m_bluetoothEnabled;
+                    // The observed radio state is authoritative. In particular,
+                    // rfkill can finish enabling Bluetooth while bluetoothctl briefly
+                    // reports Busy as the controller reinitializes.
+                    success = powered == (expectedPower == 1);
+                }
+                if (success && action == QLatin1String("scan")) {
+                    process->deleteLater();
+                    finishConnectionScan(radio);
+                    return;
+                }
+                QString message;
+                if (success) {
+                    message = action == QLatin1String("scan")
+                        ? QStringLiteral("Scan complete · %1 %2").arg(radio == QLatin1String("wifi")
+                            ? m_wifiNetworks.size() : m_bluetoothDevices.size())
+                            .arg(radio == QLatin1String("wifi") ? QStringLiteral("networks") : QStringLiteral("devices"))
+                        : expectedPower == 1 ? QStringLiteral("Radio is on") : QStringLiteral("Radio is off");
+                } else {
+                    const auto lines = output.trimmed().split('\n', Qt::SkipEmptyParts);
+                    const QString detail = lines.isEmpty() ? QString() : lines.last().trimmed().left(120);
+                    message = timedOut ? QStringLiteral("Action timed out. Try again.")
+                        : action == QLatin1String("scan") ? QStringLiteral("Could not scan")
+                        : expectedPower == 1 ? QStringLiteral("Could not turn on") : QStringLiteral("Could not turn off");
+                    if (!timedOut && !detail.isEmpty()) message += QStringLiteral(": ") + detail;
+                }
+                setConnectionAction(radio, action, false, message, success);
                 process->deleteLater();
-                finishConnectionScan(radio);
-                return;
-            }
-            QString message;
-            if (success) {
-                message = action == QLatin1String("scan")
-                    ? QStringLiteral("Scan complete · %1 %2").arg(radio == QLatin1String("wifi")
-                        ? m_wifiNetworks.size() : m_bluetoothDevices.size())
-                        .arg(radio == QLatin1String("wifi") ? QStringLiteral("networks") : QStringLiteral("devices"))
-                    : expectedPower == 1 ? QStringLiteral("Radio is on") : QStringLiteral("Radio is off");
-            } else {
-                const auto lines = output.trimmed().split('\n', Qt::SkipEmptyParts);
-                const QString detail = lines.isEmpty() ? QString() : lines.last().trimmed().left(120);
-                message = timedOut ? QStringLiteral("Action timed out. Try again.")
-                    : action == QLatin1String("scan") ? QStringLiteral("Could not scan")
-                    : expectedPower == 1 ? QStringLiteral("Could not turn on") : QStringLiteral("Could not turn off");
-                if (!timedOut && !detail.isEmpty()) message += QStringLiteral(": ") + detail;
-            }
-            setConnectionAction(radio, action, false, message, success);
-            process->deleteLater();
-            // Powering on only enables the adapter. Discover again once it is ready,
-            // so the panel does not keep the empty list from when the radio was off.
-            if (success && expectedPower == 1) {
-                if (radio == QLatin1String("wifi")) scanWifiNetworks();
-                else scanBluetoothDevices();
-            }
-        });
+                // Powering on only enables the adapter. Discover again once it is ready,
+                // so the panel does not keep the empty list from when the radio was off.
+                if (success && expectedPower == 1) {
+                    if (radio == QLatin1String("wifi")) scanWifiNetworks();
+                    else scanBluetoothDevices();
+                }
+            });
+        };
+        // Only block after a power-off BlueZ accepted, never behind a failure.
+        if (success && blockAfter)
+            query(QStringLiteral("rfkill"), {QStringLiteral("block"), QStringLiteral("bluetooth")},
+                [report](QueryResult) { report(); });
+        else
+            report();
     };
     connect(process, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus status) {
         finish(code == 0 && status == QProcess::NormalExit);
