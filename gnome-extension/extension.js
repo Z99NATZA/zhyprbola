@@ -29,6 +29,8 @@ const DockPosition = Object.freeze({
 const DEFAULT_DOCK_POSITION = DockPosition.BOTTOM;
 const SHOW_DESKTOP_SIZE = 10;
 const SHOW_DESKTOP_KEYBINDING = 'zhyprbola-toggle-desktop';
+// Super+O belongs to this extension; the dock's Search button reuses it.
+const SUPER_O_SEARCH_UUID = 'super-o-search@codex.local';
 
 const DOCK_CONFIG = Object.freeze({
     iconSize: 16,
@@ -45,6 +47,7 @@ const DEFAULT_ENABLED_DOCK_GROUPS = ['zhyprbola', 'running'];
 const DEFAULT_DOCK_GROUP_ORDER = ['apps', 'running', 'zhyprbola'];
 const DOCK_COMPONENTS = [
     ['workspaces', 'Workspaces'],
+    ['search', 'Search'],
     ['date-display', 'Date'],
     ['time-display', 'Time'],
     ['key-count', 'Daily Key Count'],
@@ -2894,6 +2897,8 @@ export default class ZhyprbolaExtension extends Extension {
         button.connect('clicked', () => {
             if (panelName === 'power')
                 this._openPowerMenu(button);
+            else if (panelName === 'search')
+                this._openWindowSearch();
             else if (panelName === 'components')
                 this._openQuickMenu(button);
             else if (panelName === 'sound')
@@ -3104,6 +3109,15 @@ export default class ZhyprbolaExtension extends Extension {
             this._openPanel('settings');
     }
 
+    _openWindowSearch() {
+        // Same action as Super+O; plain Overview when that extension is off.
+        const search = Main.extensionManager.lookup(SUPER_O_SEARCH_UUID)?.stateObj;
+        if (typeof search?.toggle === 'function')
+            search.toggle();
+        else
+            Main.overview.toggle();
+    }
+
     _panelGicon(name, color = '#ffffff') {
         // The strongest Wi-Fi state uses the regular Wi-Fi artwork.
         const iconName = name === 'wifi-strong' ? 'wifi' : name;
@@ -3308,6 +3322,9 @@ export default class ZhyprbolaExtension extends Extension {
                             this._openPowerMenu(button);
                         return GLib.SOURCE_REMOVE;
                     });
+                } else if (item.name === 'search') {
+                    GLib.idle_add_once(GLib.PRIORITY_DEFAULT_IDLE, () =>
+                        this._dock && this._openWindowSearch());
                 } else if (item.name === 'components') {
                     GLib.idle_add_once(GLib.PRIORITY_DEFAULT_IDLE, () =>
                         this._dock && this._openQuickMenu(button));
@@ -3396,6 +3413,8 @@ export default class ZhyprbolaExtension extends Extension {
                                 return;
                             if (name === 'power')
                                 this._openPowerMenu(button);
+                            else if (name === 'search')
+                                this._openWindowSearch();
                             else if (name === 'input-source')
                                 this._openInputSourceMenu(button);
                             else if (name === 'sound')

@@ -362,7 +362,8 @@ QJsonArray splitClockWeather(const QJsonValue &items) {
 }
 
 QStringList dockComponentKeys() {
-    return {QStringLiteral("workspaces"), QStringLiteral("date-display"), QStringLiteral("time-display"),
+    return {QStringLiteral("workspaces"), QStringLiteral("search"),
+        QStringLiteral("date-display"), QStringLiteral("time-display"),
         QStringLiteral("key-count"),
         QStringLiteral("settings"), QStringLiteral("bluetooth"),
         QStringLiteral("wifi"), QStringLiteral("clock"), QStringLiteral("weather"),
@@ -427,6 +428,7 @@ QStringList defaultOpacityEnabledComponents() {
 QStringList opacityComponentKeys() {
     QStringList keys = dockComponentKeys();
     keys.removeAll(QStringLiteral("workspaces"));
+    keys.removeAll(QStringLiteral("search"));
     keys.append(QStringLiteral("screenshots"));
     return keys;
 }

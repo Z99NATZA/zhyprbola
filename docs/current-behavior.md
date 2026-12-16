@@ -65,6 +65,9 @@ Workspaces starts on the dock: transparent dots, with a white capsule for
 the active workspace. Click a dot to switch. It follows keyboard/Overview changes,
 dynamic workspace counts, and all four dock sides. Settings can reorder or hide
 it; overflow exposes individual workspace actions when dock space is limited.
+Search starts next to Workspaces and does what Super+O does: it calls `toggle()`
+on the `super-o-search@codex.local` extension, or opens the plain Overview if
+that extension is not enabled.
 More and Power use the same light surface, theme-colored text, rounded rows,
 and hover/keyboard-focus colors as Input Source.
 More shows each component's icon, including inline date/time, key count,

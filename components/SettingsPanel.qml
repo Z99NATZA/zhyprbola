@@ -126,6 +126,7 @@ Item {
                 && key !== "apps" && key !== "running"
                 && key !== "input-source"
                 && key !== "power"
+                && key !== "search"
                 && key !== "components"
                 && key !== "date-display"
                 && key !== "time-display"
@@ -139,7 +140,7 @@ Item {
             clock: "Clock", weather: "Weather", "system-status": "System status",
             "audio-spectrum": "Spectrum", music: "Music", sound: "Sound",
             brightness: "Brightness", battery: "Battery", todo: "Tasks", note: "Note", calendar: "Calendar",
-            "input-source": "Language", power: "Power", components: "Quick menu",
+            "input-source": "Language", power: "Power", search: "Search", components: "Quick menu",
             "key-visualizer": "Keys", "radial-spectrum": "Radial"}
         return labels[key] || key
     }
