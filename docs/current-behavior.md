@@ -102,6 +102,8 @@ Empty lists show an animated search icon until discovery and delayed results fin
 
 Wi-Fi requests a password when needed, locks input during connection, and allows
 another attempt after an error.
+Right-click either panel: Border show|hide and the panel's own Opacity, as on
+Clock and Weather.
 ```
 
 ## Desktop Controls

@@ -855,7 +855,9 @@ QStringList cardBorderKeys() {
         QStringLiteral("system-status"),
         QStringLiteral("audio-spectrum"),
         QStringLiteral("radial-spectrum"),
-        QStringLiteral("key-visualizer")
+        QStringLiteral("key-visualizer"),
+        QStringLiteral("wifi"),
+        QStringLiteral("bluetooth")
     };
 }
 

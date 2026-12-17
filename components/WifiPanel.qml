@@ -135,6 +135,8 @@ Item {
         height: panelRoot.standalone ? parent.height : 560
         radius: 18
         color: panelRoot.surfaceColor
+        border.width: borderMenu.borderVisible ? 1 : 0
+        border.color: borderMenu.borderColor
 
         transform: Translate {
             y: panelRoot.opened ? 0 : -10
@@ -614,6 +616,11 @@ Item {
                     }
                 }
             }
+        }
+
+        CardBorderMenu {
+            id: borderMenu
+            componentKey: "wifi"
         }
     }
 

@@ -250,16 +250,6 @@ Window {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        z: 200
-        visible: host.panelName === "bluetooth" || host.panelName === "wifi"
-        radius: 18
-        color: "transparent"
-        border.color: Theme.secondary
-        border.width: 1
-    }
-
     Repeater {
         model: host.horizontallyResizable ? [Qt.LeftEdge, Qt.RightEdge]
             : host.freePanel ? [Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge] : []

@@ -98,6 +98,8 @@ Item {
         height: panelRoot.standalone ? parent.height : 540
         radius: 18
         color: panelRoot.surfaceColor
+        border.width: borderMenu.borderVisible ? 1 : 0
+        border.color: borderMenu.borderColor
 
         transform: Translate {
             y: panelRoot.opened ? 0 : -10
@@ -412,6 +414,11 @@ Item {
                     onClicked: backend.openBluetoothSettings()
                 }
             }
+        }
+
+        CardBorderMenu {
+            id: borderMenu
+            componentKey: "bluetooth"
         }
     }
 

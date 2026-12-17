@@ -600,7 +600,7 @@ private slots:
         backend.setCardOpacity(QStringLiteral("clock"), 40);
         backend.setCardOpacity(QStringLiteral("weather"), 55);
         backend.setCardOpacity(QStringLiteral("note"), 130);
-        backend.setCardOpacity(QStringLiteral("wifi"), 20);
+        backend.setCardOpacity(QStringLiteral("sound"), 20);
         const QVariantMap expected{{QStringLiteral("clock"), 40},
             {QStringLiteral("weather"), 55}, {QStringLiteral("note"), 100}};
         QCOMPARE(backend.cardOpacities(), expected);
@@ -650,7 +650,7 @@ private slots:
 
         // A change made in one process (Settings) reaches another (the card).
         backend.setCardBorderMode(QStringLiteral("key-visualizer"), QStringLiteral("hide"));
-        backend.setCardBorderMode(QStringLiteral("wifi"), QStringLiteral("hide"));
+        backend.setCardBorderMode(QStringLiteral("sound"), QStringLiteral("hide"));
         backend.setCardBorderMode(QStringLiteral("clock"), QStringLiteral("bogus"));
         const QVariantMap expected{{QStringLiteral("clock"), QStringLiteral("hide")},
             {QStringLiteral("key-visualizer"), QStringLiteral("hide")}};
