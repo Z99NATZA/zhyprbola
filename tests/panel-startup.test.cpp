@@ -314,6 +314,15 @@ esac
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->width(), 500.0);
             QCOMPARE(window->minimumSize(), QSize(384, 360));
             QVERIFY(window->maximumWidth() > 640 && window->maximumHeight() > 720);
+            // Every edge and corner resizes through invisible strips; no grip is drawn.
+            for (const char *handle : {"left", "right", "top", "bottom",
+                     "top-left", "top-right", "bottom-left", "bottom-right"}) {
+                QQuickItem *found = nullptr;
+                for (QQuickItem *child : window->contentItem()->childItems())
+                    if (child->objectName() == QStringLiteral("panel-resize-") + QLatin1String(handle))
+                        found = child;
+                QVERIFY2(found && found->isVisible(), handle);
+            }
             window->resize(1000, 900);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->width(), 1000.0);
             QTRY_COMPARE(qobject_cast<QQuickItem *>(item)->height(), 900.0);

@@ -798,8 +798,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.leftMargin: 24
-            // Clear of the panel's bottom-right resize grip.
-            anchors.rightMargin: 34
+            anchors.rightMargin: 24
             anchors.bottomMargin: 10
             height: 24
             visible: card.vimEnabled

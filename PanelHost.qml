@@ -9,6 +9,9 @@ Window {
     readonly property string panelName: requestedPanel === "tasks" || requestedPanel === "task"
         ? "todo" : requestedPanel
     readonly property bool resizablePanel: panelName === "todo" || panelName === "note"
+    // Edge panels resize from every edge and corner through invisible strips
+    // instead of the bottom-right grip, keeping their default size as a floor.
+    readonly property bool edgeResizablePanel: panelName === "todo"
     readonly property bool horizontallyResizable: panelName === "key-visualizer"
     // Square panels resize from any corner and stay square. Like free panels,
     // they draw a draft while the size keeps changing.
@@ -252,7 +255,8 @@ Window {
 
     Repeater {
         model: host.horizontallyResizable ? [Qt.LeftEdge, Qt.RightEdge]
-            : host.freePanel ? [Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge] : []
+            : host.freePanel || host.edgeResizablePanel
+                ? [Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge] : []
 
         // Invisible edge strips: only the cursor shows that the bubble can be resized.
         MouseArea {
@@ -273,7 +277,7 @@ Window {
     }
 
     Repeater {
-        model: host.squarePanel || host.freePanel ? [Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
+        model: host.squarePanel || host.freePanel || host.edgeResizablePanel ? [Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
             Qt.LeftEdge | Qt.BottomEdge, Qt.RightEdge | Qt.BottomEdge] : []
 
         // Invisible corners, like the edge strips above.
@@ -305,7 +309,7 @@ Window {
         anchors.bottom: parent.bottom
         width: 28
         height: 28
-        visible: host.resizablePanel
+        visible: host.resizablePanel && !host.edgeResizablePanel
         z: 300
 
         Canvas {

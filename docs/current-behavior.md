@@ -203,6 +203,8 @@ wider, so fewer fit (26, 18, 14, 12 at 280 px). The width is remembered.
 ```text
 Local checklist: add, edit, toggle, delete, and drag-to-reorder.
 Items persist until deleted and do not expire when the date changes.
+Drag any edge or corner to resize (384 x 360 px minimum and default); there is
+no visible grip, only the resize cursor.
 
 The Vim switch before the task counter is off by default and remembers its state.
 Normal mode highlights the selected task and shows a block cursor. j/k select
