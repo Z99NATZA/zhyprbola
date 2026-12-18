@@ -308,6 +308,37 @@ esac
             QVERIFY(frame.pixelColor(0, 0).alpha() < 10);
             const QString preview = qEnvironmentVariable("ZHYPRBOLA_CARD_PREVIEW_DIR");
             if (!preview.isEmpty()) QVERIFY(frame.save(preview + QLatin1Char('/') + name + ".png"));
+
+            // Every edge and corner resizes to any shape; the content scales evenly
+            // to fit, and the size is remembered.
+            const bool clock = name == QLatin1String("clock");
+            const int designWidth = clock ? 352 : 256;
+            for (const char *handle : {"left", "right", "top", "bottom",
+                     "top-left", "top-right", "bottom-left", "bottom-right"}) {
+                QQuickItem *found = nullptr;
+                for (QQuickItem *child : window->contentItem()->childItems())
+                    if (child->objectName() == QStringLiteral("panel-resize-") + QLatin1String(handle))
+                        found = child;
+                QVERIFY2(found && found->isVisible(), handle);
+            }
+            QCOMPARE(window->minimumSize(), clock ? QSize(246, 120) : QSize(179, 120));
+            QVERIFY(window->maximumWidth() > 2000 && window->maximumHeight() > 2000);
+            QCOMPARE(item->property("contentScale").toReal(), 1.0);
+            window->resize(designWidth * 2, 344);
+            QTRY_COMPARE(item->property("contentScale").toReal(), 2.0);
+            QCOMPARE(item->property("radius").toReal(), 52.0);
+            if (!preview.isEmpty())
+                QVERIFY(window->grabWindow().save(preview + QLatin1Char('/') + name + "-2x.png"));
+            const QString key = clock ? QStringLiteral("clock") : QStringLiteral("weather");
+            QTRY_COMPARE(clock ? backend.clockWidth() : backend.weatherWidth(), designWidth * 2);
+            QCOMPARE(clock ? Backend().clockHeight() : Backend().weatherHeight(), 344);
+            // A wide card keeps the content at the height's scale.
+            window->resize(designWidth * 3, 172);
+            QTRY_COMPARE(item->property("contentScale").toReal(), 1.0);
+            if (!preview.isEmpty())
+                QVERIFY(window->grabWindow().save(preview + QLatin1Char('/') + name + "-wide.png"));
+            QTRY_COMPARE(clock ? backend.clockWidth() : backend.weatherWidth(), designWidth * 3);
+            backend.setCardSize(key, designWidth, 172);
         }
         if (name == QLatin1String("tasks")) {
             window->resize(500, 500);

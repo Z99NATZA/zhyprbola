@@ -9,6 +9,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QSet>
+#include <QSize>
 #include <QQueue>
 #include <QHash>
 #include <functional>
@@ -77,6 +78,10 @@ class Backend : public QObject {
     Q_PROPERTY(int radialSpectrumSize READ radialSpectrumSize NOTIFY radialSpectrumSizeChanged)
     Q_PROPERTY(int audioSpectrumWidth READ audioSpectrumWidth NOTIFY audioSpectrumSizeChanged)
     Q_PROPERTY(int audioSpectrumHeight READ audioSpectrumHeight NOTIFY audioSpectrumSizeChanged)
+    Q_PROPERTY(int clockWidth READ clockWidth NOTIFY cardSizeChanged)
+    Q_PROPERTY(int clockHeight READ clockHeight NOTIFY cardSizeChanged)
+    Q_PROPERTY(int weatherWidth READ weatherWidth NOTIFY cardSizeChanged)
+    Q_PROPERTY(int weatherHeight READ weatherHeight NOTIFY cardSizeChanged)
     Q_PROPERTY(int audioSpectrumBarWidth READ audioSpectrumBarWidth NOTIFY audioSpectrumBarWidthChanged)
     Q_PROPERTY(int radialSpectrumRayWidth READ radialSpectrumRayWidth NOTIFY radialSpectrumRayWidthChanged)
     Q_PROPERTY(bool edgeSpectrumEnabled READ edgeSpectrumEnabled NOTIFY edgeSpectrumSettingsChanged)
@@ -154,6 +159,10 @@ public:
     int radialSpectrumSize() const { return m_radialSpectrumSize; }
     int audioSpectrumWidth() const { return m_audioSpectrumWidth; }
     int audioSpectrumHeight() const { return m_audioSpectrumHeight; }
+    int clockWidth() const { return m_clockSize.width(); }
+    int clockHeight() const { return m_clockSize.height(); }
+    int weatherWidth() const { return m_weatherSize.width(); }
+    int weatherHeight() const { return m_weatherSize.height(); }
     int audioSpectrumBarWidth() const { return m_audioSpectrumBarWidth; }
     int radialSpectrumRayWidth() const { return m_radialSpectrumRayWidth; }
     bool edgeSpectrumEnabled() const { return m_edgeSpectrumEnabled; }
@@ -215,6 +224,8 @@ public:
         const QString &beforeKey);
     Q_INVOKABLE void setRadialSpectrumSize(int size);
     Q_INVOKABLE void setAudioSpectrumSize(int width, int height);
+    // key is "clock" or "weather"; the card's content scales with the size.
+    Q_INVOKABLE void setCardSize(const QString &key, int width, int height);
     Q_INVOKABLE void setAudioSpectrumBarWidth(int width);
     Q_INVOKABLE void setRadialSpectrumRayWidth(int width);
     Q_INVOKABLE void setEdgeSpectrumEnabled(bool enabled);
@@ -278,6 +289,7 @@ signals:
     void showDesktopEdgeSettingsChanged();
     void radialSpectrumSizeChanged();
     void audioSpectrumSizeChanged();
+    void cardSizeChanged();
     void audioSpectrumBarWidthChanged();
     void radialSpectrumRayWidthChanged();
     void edgeSpectrumSettingsChanged();
@@ -439,6 +451,8 @@ private:
     int m_radialSpectrumSize = 280;
     int m_audioSpectrumWidth = 440;
     int m_audioSpectrumHeight = 172;
+    QSize m_clockSize{352, 172};
+    QSize m_weatherSize{256, 172};
     // Bubble bar width as a multiple (1-5) of the default ~4 px bar.
     int m_audioSpectrumBarWidth = 1;
     // Radial card ray width as a multiple (1-5) of the default ray.

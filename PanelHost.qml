@@ -12,6 +12,9 @@ Window {
     // Edge panels resize from every edge and corner through invisible strips
     // instead of the bottom-right grip, keeping their default size as a floor.
     readonly property bool edgeResizablePanel: panelName === "todo"
+    // Scaled cards resize from every edge and corner to any shape; their content
+    // scales evenly to fit. The size is remembered, and they shrink to 70%.
+    readonly property bool scaledPanel: panelName === "clock" || panelName === "weather"
     readonly property bool horizontallyResizable: panelName === "key-visualizer"
     // Square panels resize from any corner and stay square. Like free panels,
     // they draw a draft while the size keeps changing.
@@ -25,8 +28,8 @@ Window {
     property bool hostInitialized: false
     readonly property int panelWidth: {
         switch (panelName) {
-        case "clock": return 352
-        case "weather": return 256
+        case "clock": return backend.clockWidth
+        case "weather": return backend.weatherWidth
         case "clock-weather": return 624
         case "key-visualizer": return panelItem ? panelItem.implicitWidth : 180
         case "audio-spectrum": return backend.audioSpectrumWidth
@@ -44,8 +47,8 @@ Window {
     readonly property int panelHeight: {
         switch (panelName) {
         case "wifi": return 576
-        case "clock":
-        case "weather":
+        case "clock": return backend.clockHeight
+        case "weather": return backend.weatherHeight
         case "clock-weather": return 172
         case "audio-spectrum": return backend.audioSpectrumHeight
         case "radial-spectrum": return backend.radialSpectrumSize
@@ -96,12 +99,14 @@ Window {
     width: panelWidth
     height: panelHeight
     minimumWidth: squarePanel ? squareMinimum : freePanel ? 330
+        : scaledPanel ? (panelName === "clock" ? 246 : 179)
         : horizontallyResizable && panelItem ? panelItem.minimumWidth : panelWidth
-    minimumHeight: squarePanel ? squareMinimum : freePanel ? 129 : panelHeight
+    minimumHeight: squarePanel ? squareMinimum : freePanel ? 129 : scaledPanel ? 120 : panelHeight
     // Resizable panels keep their default size as a floor but have no ceiling.
-    maximumWidth: resizablePanel || horizontallyResizable || squarePanel || freePanel
+    maximumWidth: resizablePanel || horizontallyResizable || squarePanel || freePanel || scaledPanel
         ? 16777215 : panelWidth
-    maximumHeight: resizablePanel || squarePanel || freePanel ? 16777215 : panelHeight
+    maximumHeight: resizablePanel || squarePanel || freePanel || scaledPanel
+        ? 16777215 : panelHeight
     // Normal windows participate in the compositor's minimize/restore animation.
     flags: Qt.FramelessWindowHint | Qt.Window
     color: "transparent"
@@ -149,10 +154,12 @@ Window {
     // A width that differs from the bound panel width came from an edge drag.
     onWidthChanged: {
         if (horizontallyResizable && width !== panelWidth) widthSaveTimer.restart()
+        if (scaledPanel && hostInitialized) cardSizeSaveTimer.restart()
         followResize()
         followDraftResize()
     }
     onHeightChanged: {
+        if (scaledPanel && hostInitialized) cardSizeSaveTimer.restart()
         followResize()
         followDraftResize()
     }
@@ -215,6 +222,16 @@ Window {
         }
     }
 
+    // A maximized card is not a size to remember.
+    Timer {
+        id: cardSizeSaveTimer
+        interval: 150
+        onTriggered: {
+            if (host.scaledPanel && host.visibility === Window.Windowed)
+                backend.setCardSize(host.panelName, host.width, host.height)
+        }
+    }
+
     Timer {
         id: widthSaveTimer
         interval: 150
@@ -255,7 +272,7 @@ Window {
 
     Repeater {
         model: host.horizontallyResizable ? [Qt.LeftEdge, Qt.RightEdge]
-            : host.freePanel || host.edgeResizablePanel
+            : host.freePanel || host.edgeResizablePanel || host.scaledPanel
                 ? [Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge] : []
 
         // Invisible edge strips: only the cursor shows that the bubble can be resized.
@@ -277,7 +294,8 @@ Window {
     }
 
     Repeater {
-        model: host.squarePanel || host.freePanel || host.edgeResizablePanel ? [Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
+        model: host.squarePanel || host.freePanel || host.edgeResizablePanel || host.scaledPanel
+            ? [Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
             Qt.LeftEdge | Qt.BottomEdge, Qt.RightEdge | Qt.BottomEdge] : []
 
         // Invisible corners, like the edge strips above.

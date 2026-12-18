@@ -9,6 +9,8 @@ Canvas {
 
     onNameChanged: requestPaint()
     onInkChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
 
     onPaint: {
         const ctx = getContext("2d")

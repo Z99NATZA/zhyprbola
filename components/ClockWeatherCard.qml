@@ -8,8 +8,14 @@ Rectangle {
     readonly property color textColor: Theme.text
     readonly property color dimColor: Qt.alpha(textColor, 0.75)
     readonly property string family: Qt.application.font.family
+    // The size the content is laid out for. A resized card scales its content
+    // evenly to fit, centred, so it keeps its proportions at any shape.
+    property real designWidth: 352
+    property real designHeight: 172
+    readonly property real contentScale: Math.max(0.1,
+        Math.min(width / designWidth, height / designHeight))
 
-    radius: 26
+    radius: 26 * contentScale
     color: Theme.componentSurfaceFor(componentKey)
     border.width: borderMenu.borderVisible ? 1 : 0
     border.color: borderMenu.borderColor

@@ -41,6 +41,11 @@ and the date; Weather displays current conditions, high/low, and location.
 Only the Weather host starts weather polling. Existing clock-weather placement
 and opacity preferences apply to both new cards. The legacy clock-weather
 panel command remains available as a side-by-side compatibility view.
+As panels, drag any edge or corner to resize Clock (352 x 172 default) or
+Weather (256 x 172 default) to any shape, down to 70% of the default. The
+content scales evenly to fit and stays centred; it is redrawn at the new size,
+so text and icons stay sharp. The corner radius scales too. Each size is
+remembered; a maximized card does not change it.
 ```
 
 ## Components and Opacity
@@ -381,6 +386,8 @@ radial-spectrum-size          card side in px (default 280)
 radial-spectrum-ray-width     radial card ray width multiple 1-5 (default 1)
 audio-spectrum-size           spectrum bubble WIDTHxHEIGHT in px (default 440x172)
 audio-spectrum-bar-width      spectrum bubble bar width multiple 1-5 (default 1)
+clock-size                    Clock panel WIDTHxHEIGHT in px (default 352x172)
+weather-size                  Weather panel WIDTHxHEIGHT in px (default 256x172)
 
 Key JSON: fontSize, paddingX, paddingY, width, alignment (old maxWidth migrates to width).
 Padding accepts sm/md/lg; legacy padding fills axes not saved separately.

@@ -3,8 +3,8 @@ import QtQuick
 ClockWeatherCard {
     id: card
 
-    width: 352
-    height: 172
+    width: designWidth
+    height: designHeight
     componentKey: "clock"
     property date now: new Date()
     property bool use24Hour: true
@@ -20,9 +20,7 @@ ClockWeatherCard {
     Column {
         anchors.centerIn: parent
 
-        anchors.verticalCenterOffset: 0
-
-        spacing: 10
+        spacing: 10 * card.contentScale
 
         // ------------------------------------------
         // Time
@@ -31,7 +29,7 @@ ClockWeatherCard {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
 
-            spacing: 3
+            spacing: 3 * card.contentScale
 
             PopText {
                 animate: card.ready
@@ -43,7 +41,7 @@ ClockWeatherCard {
                 font {
                     family: card.family
 
-                    pixelSize: 58
+                    pixelSize: 58 * card.contentScale
 
                     weight: Font.Medium
                 }
@@ -57,7 +55,7 @@ ClockWeatherCard {
                 font {
                     family: card.family
 
-                    pixelSize: 58
+                    pixelSize: 58 * card.contentScale
 
                     weight: Font.Medium
                 }
@@ -75,7 +73,7 @@ ClockWeatherCard {
                 font {
                     family: card.family
 
-                    pixelSize: 58
+                    pixelSize: 58 * card.contentScale
 
                     weight: Font.Medium
                 }
@@ -89,7 +87,7 @@ ClockWeatherCard {
 
                 font {
                     family: card.family
-                    pixelSize: 58
+                    pixelSize: 58 * card.contentScale
                     weight: Font.Medium
                 }
             }
@@ -111,7 +109,7 @@ ClockWeatherCard {
             font {
                 family: card.family
 
-                pixelSize: 14
+                pixelSize: 14 * card.contentScale
             }
         }
     }

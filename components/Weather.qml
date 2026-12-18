@@ -3,8 +3,9 @@ import QtQuick
 ClockWeatherCard {
     id: card
 
-    width: 256
-    height: 172
+    designWidth: 256
+    width: designWidth
+    height: designHeight
     componentKey: "weather"
     property date now: new Date()
     readonly property bool isDaytime: now.getHours() >= 6 && now.getHours() < 18
@@ -23,250 +24,262 @@ ClockWeatherCard {
         onTriggered: card.now = new Date()
     }
 
-    Column {
-        anchors {
-            left: parent.left
+    // The design-size layout, scaled to fit and centred in the card.
+    Item {
+        id: content
+        anchors.centerIn: parent
+        width: card.designWidth * card.contentScale
+        height: card.designHeight * card.contentScale
 
-            leftMargin: 26
+        Column {
+            anchors {
+                left: parent.left
 
-            right: parent.right
+                leftMargin: 26 * card.contentScale
 
-            rightMargin: 24
+                right: parent.right
 
-            verticalCenter: parent.verticalCenter
-        }
+                rightMargin: 24 * card.contentScale
 
-        spacing: 8
+                verticalCenter: parent.verticalCenter
+            }
 
-        // ------------------------------------------
-        // Weather icon + temp
-        // ------------------------------------------
+            spacing: 8 * card.contentScale
 
-        Row {
-            id: weatherSummary
-            width: parent.width
-            spacing: 12
+            // ------------------------------------------
+            // Weather icon + temp
+            // ------------------------------------------
 
-            // --------------------------------------
-            // Weather icon
-            // --------------------------------------
+            Row {
+                id: weatherSummary
+                width: parent.width
+                spacing: 12 * card.contentScale
 
-            Item {
-                id: weatherIcon
-                width: 64
-                height: 58
+                // --------------------------------------
+                // Weather icon
+                // --------------------------------------
 
-                FlatIcon {
-                    anchors.fill: parent
-                    name: card.isDaytime ? "weather-sun" : "weather-moon"
-                    ink: card.accentColor
+                Item {
+                    id: weatherIcon
+                    width: 64 * card.contentScale
+                    height: 58 * card.contentScale
+
+                    FlatIcon {
+                        anchors.fill: parent
+                        name: card.isDaytime ? "weather-sun" : "weather-moon"
+                        ink: card.accentColor
+                    }
+
+                    FlatIcon {
+                        id: cloudIcon
+                        anchors.fill: parent
+                        name: "weather-cloud"
+                        ink: card.accentColor
+
+                        transform: Translate {
+                            SequentialAnimation on y {
+                                running: cloudIcon.visible
+                                loops: Animation.Infinite
+
+                                NumberAnimation {
+                                    from: 0
+                                    to: -3 * card.contentScale
+                                    duration: 2200
+                                    easing.type: Easing.InOutSine
+                                }
+
+                                NumberAnimation {
+                                    from: -3 * card.contentScale
+                                    to: 0
+                                    duration: 2200
+                                    easing.type: Easing.InOutSine
+                                }
+                            }
+                        }
+                    }
                 }
 
-                FlatIcon {
-                    id: cloudIcon
-                    anchors.fill: parent
-                    name: "weather-cloud"
-                    ink: card.accentColor
+                // --------------------------------------
+                // Temperature
+                // --------------------------------------
 
-                    transform: Translate {
-                        SequentialAnimation on y {
-                            running: cloudIcon.visible
-                            loops: Animation.Infinite
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
 
-                            NumberAnimation {
-                                from: 0
-                                to: -3
-                                duration: 2200
-                                easing.type: Easing.InOutSine
+                    width: weatherSummary.width - weatherIcon.width - weatherSummary.spacing
+
+                    spacing: 2 * card.contentScale
+
+                    PopText {
+                        animate: card.ready
+
+                        text: backend.weatherAvailable ? card.temperature + "°" : "--°"
+
+                        color: card.textColor
+
+                        font {
+                            family: card.family
+
+                            pixelSize: 35 * card.contentScale
+
+                            weight: Font.Medium
+                        }
+                    }
+
+                    Item {
+                        id: conditionArea
+                        width: parent.width
+                        height: conditionText.implicitHeight
+                        clip: true
+
+                        PopText {
+                            id: conditionText
+                            animate: card.ready
+                            text: card.condition
+                            color: card.dimColor
+
+                            font {
+                                family: card.family
+                                pixelSize: 13 * card.contentScale
                             }
 
-                            NumberAnimation {
-                                from: -3
-                                to: 0
-                                duration: 2200
-                                easing.type: Easing.InOutSine
+                            x: 0
+
+                            SequentialAnimation on x {
+                                running: conditionText.width > conditionArea.width
+                                loops: Animation.Infinite
+
+                                PauseAnimation {
+                                    duration: 1000
+                                }
+
+                                NumberAnimation {
+                                    to: conditionArea.width - conditionText.width
+                                    duration: 8000
+                                    easing.type: Easing.InOutSine
+                                }
+
+                                PauseAnimation {
+                                    duration: 1000
+                                }
+
+                                NumberAnimation {
+                                    to: 0
+                                    duration: 8000
+                                    easing.type: Easing.InOutSine
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // --------------------------------------
-            // Temperature
-            // --------------------------------------
+            // ------------------------------------------
+            // High + low
+            // ------------------------------------------
 
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
+            Row {
+                spacing: 10 * card.contentScale
 
-                width: weatherSummary.width - weatherIcon.width - weatherSummary.spacing
+                Text {
+                    text: "↑ " + (backend.weatherAvailable ? card.high : "--") + "°"
 
-                spacing: 2
-
-                PopText {
-                    animate: card.ready
-
-                    text: backend.weatherAvailable ? card.temperature + "°" : "--°"
-
-                    color: card.textColor
+                    color: card.dimColor
 
                     font {
                         family: card.family
 
-                        pixelSize: 35
-
-                        weight: Font.Medium
+                        pixelSize: 12 * card.contentScale
                     }
                 }
 
-                Item {
-                    id: conditionArea
-                    width: parent.width
-                    height: conditionText.implicitHeight
-                    clip: true
+                Text {
+                    text: "↓ " + (backend.weatherAvailable ? card.low : "--") + "°"
 
-                    PopText {
-                        id: conditionText
-                        animate: card.ready
-                        text: card.condition
-                        color: card.dimColor
+                    color: card.dimColor
 
-                        font {
-                            family: card.family
-                            pixelSize: 13
-                        }
+                    font {
+                        family: card.family
 
-                        x: 0
-
-                        SequentialAnimation on x {
-                            running: conditionText.width > conditionArea.width
-                            loops: Animation.Infinite
-
-                            PauseAnimation {
-                                duration: 1000
-                            }
-
-                            NumberAnimation {
-                                to: conditionArea.width - conditionText.width
-                                duration: 8000
-                                easing.type: Easing.InOutSine
-                            }
-
-                            PauseAnimation {
-                                duration: 1000
-                            }
-
-                            NumberAnimation {
-                                to: 0
-                                duration: 8000
-                                easing.type: Easing.InOutSine
-                            }
-                        }
+                        pixelSize: 12 * card.contentScale
                     }
                 }
-            }
-        }
 
-        // ------------------------------------------
-        // High + low
-        // ------------------------------------------
+                Text {
+                    text: "⌁"
 
-        Row {
-            spacing: 10
+                    color: Qt.alpha(card.textColor, 0.55)
 
-            Text {
-                text: "↑ " + (backend.weatherAvailable ? card.high : "--") + "°"
+                    font.pixelSize: 13 * card.contentScale
+                }
 
-                color: card.dimColor
+                Text {
+                    text: card.isDaytime ? "☼" : "☾"
 
-                font {
-                    family: card.family
+                    color: Qt.alpha(card.textColor, 0.55)
 
-                    pixelSize: 12
+                    font.pixelSize: 12 * card.contentScale
                 }
             }
 
-            Text {
-                text: "↓ " + (backend.weatherAvailable ? card.low : "--") + "°"
+            // ------------------------------------------
+            // Location
+            // ------------------------------------------
 
-                color: card.dimColor
+            Row {
+                spacing: 6 * card.contentScale
 
-                font {
-                    family: card.family
+                Canvas {
+                    width: 11 * card.contentScale
+                    height: 14 * card.contentScale
 
-                    pixelSize: 12
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    property color pinColor: card.dimColor
+
+                    onPinColorChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+
+                    onPaint: {
+                        var ctx = getContext("2d");
+
+                        ctx.reset();
+
+                        ctx.scale(width / 11, height / 14);
+
+                        ctx.strokeStyle = pinColor;
+
+                        ctx.lineWidth = 1.4;
+
+                        ctx.beginPath();
+
+                        ctx.arc(5.5, 5.2, 4, Math.PI * 0.8, Math.PI * 2.2);
+
+                        ctx.lineTo(5.5, 13);
+
+                        ctx.closePath();
+
+                        ctx.stroke();
+
+                        ctx.beginPath();
+
+                        ctx.arc(5.5, 5.2, 1.4, 0, Math.PI * 2);
+
+                        ctx.stroke();
+                    }
                 }
-            }
 
-            Text {
-                text: "⌁"
+                Text {
+                    text: card.location
 
-                color: Qt.alpha(card.textColor, 0.55)
+                    color: card.dimColor
 
-                font.pixelSize: 13
-            }
+                    font {
+                        family: card.family
 
-            Text {
-                text: card.isDaytime ? "☼" : "☾"
-
-                color: Qt.alpha(card.textColor, 0.55)
-
-                font.pixelSize: 12
-            }
-        }
-
-        // ------------------------------------------
-        // Location
-        // ------------------------------------------
-
-        Row {
-            spacing: 6
-
-            Canvas {
-                width: 11
-                height: 14
-
-                anchors.verticalCenter: parent.verticalCenter
-
-                property color pinColor: card.dimColor
-
-                onPinColorChanged: requestPaint()
-
-                onPaint: {
-                    var ctx = getContext("2d");
-
-                    ctx.reset();
-
-                    ctx.strokeStyle = pinColor;
-
-                    ctx.lineWidth = 1.4;
-
-                    ctx.beginPath();
-
-                    ctx.arc(5.5, 5.2, 4, Math.PI * 0.8, Math.PI * 2.2);
-
-                    ctx.lineTo(5.5, 13);
-
-                    ctx.closePath();
-
-                    ctx.stroke();
-
-                    ctx.beginPath();
-
-                    ctx.arc(5.5, 5.2, 1.4, 0, Math.PI * 2);
-
-                    ctx.stroke();
-                }
-            }
-
-            Text {
-                text: card.location
-
-                color: card.dimColor
-
-                font {
-                    family: card.family
-
-                    pixelSize: 12
+                        pixelSize: 12 * card.contentScale
+                    }
                 }
             }
         }

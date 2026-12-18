@@ -85,6 +85,24 @@ constexpr int keyVisualizerMinimumWidth = 200;
 constexpr int radialSpectrumMinimumSize = 220;
 constexpr int audioSpectrumMinimumWidth = 330;
 constexpr int audioSpectrumMinimumHeight = 129;
+// Clock and Weather cards shrink to 70% of their default size at most.
+const QSize clockMinimumSize(246, 120);
+const QSize weatherMinimumSize(179, 120);
+
+QSize clampCardSize(QSize size, QSize minimum) {
+    return QSize(std::clamp(size.width(), minimum.width(), 4096),
+        std::clamp(size.height(), minimum.height(), 4096));
+}
+
+// A WIDTHxHEIGHT file, or an invalid size when it is missing or malformed.
+QSize readSizeFile(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QList<QByteArray> parts = file.readAll().trimmed().split('x');
+    const int width = parts.size() == 2 ? parts[0].toInt() : 0;
+    const int height = parts.size() == 2 ? parts[1].toInt() : 0;
+    return width > 0 && height > 0 ? QSize(width, height) : QSize();
+}
 constexpr int keyCaptureRetryMs = 2000;
 constexpr int keyCaptureWatchdogMs = 8000;
 
@@ -691,6 +709,10 @@ Backend::Backend(QObject *parent, const QString &panelName) : QObject(parent) {
             m_audioSpectrumHeight = std::clamp(height, audioSpectrumMinimumHeight, 4096);
         }
     }
+    const QSize clockSize = readSizeFile(dockConfigPath(QStringLiteral("clock-size")));
+    if (clockSize.isValid()) m_clockSize = clampCardSize(clockSize, clockMinimumSize);
+    const QSize weatherSize = readSizeFile(dockConfigPath(QStringLiteral("weather-size")));
+    if (weatherSize.isValid()) m_weatherSize = clampCardSize(weatherSize, weatherMinimumSize);
     m_audioSpectrumBarWidth = readSpectrumWidth(QStringLiteral("audio-spectrum-bar-width"));
     m_radialSpectrumRayWidth = readSpectrumWidth(QStringLiteral("radial-spectrum-ray-width"));
     QFile edgeEnabledFile(dockConfigPath(QStringLiteral("edge-spectrum-enabled")));
@@ -1666,6 +1688,19 @@ void Backend::setAudioSpectrumSize(int width, int height) {
     m_audioSpectrumWidth = width;
     m_audioSpectrumHeight = height;
     emit audioSpectrumSizeChanged();
+}
+
+void Backend::setCardSize(const QString &key, int width, int height) {
+    const bool clock = key == QLatin1String("clock");
+    if (!clock && key != QLatin1String("weather")) return;
+    QSize &current = clock ? m_clockSize : m_weatherSize;
+    const QSize size = clampCardSize(QSize(width, height),
+        clock ? clockMinimumSize : weatherMinimumSize);
+    if (size == current) return;
+    if (!writeDockConfig(key + QStringLiteral("-size"),
+            QStringLiteral("%1x%2").arg(size.width()).arg(size.height()))) return;
+    current = size;
+    emit cardSizeChanged();
 }
 
 void Backend::setAudioSpectrumBarWidth(int width) {
