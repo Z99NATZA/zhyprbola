@@ -26,7 +26,7 @@ Extend D-Bus to other panels only when lifecycle/state sharing needs it.
 
 The backend owns asynchronous radio power and discovery commands.
 QML reads connectionActions to display progress and block repeated requests.
-RadioOrb, RadioPowerButton, and RadioDiscoveryStatus share radio visuals.
+RadioOrb, RadioLink, RadioPowerSwitch, and RadioDiscoveryStatus share radio visuals.
 ```
 
 ## Development

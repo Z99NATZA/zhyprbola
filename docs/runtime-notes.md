@@ -171,7 +171,7 @@ Empty results are re-read every 500 ms for up to five seconds while powered.
 Loading continues until results arrive or checks finish, then publishes the count.
 Failed commands report an error.
 
-QML shares RadioOrb, RadioPowerButton, and RadioDiscoveryStatus between panels.
+QML shares RadioOrb, RadioLink, RadioPowerSwitch, and RadioDiscoveryStatus between panels.
 Network and device connection buttons lock conflicting actions while pending.
 ```
 

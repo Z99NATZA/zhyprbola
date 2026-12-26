@@ -175,67 +175,35 @@ Item {
                 Column {
                     anchors {
                         left: bluetoothOrb.right
-                        right: powerButton.left
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: 18
-                        rightMargin: 14
-                    }
-
-                    spacing: 6
-
-                    Text {
-                        width: parent.width
-                        text: backend.bluetoothDeviceName
-                        color: Theme.heroText
-                        elide: Text.ElideRight
-                        font {
-                            family: panelRoot.family
-                            pixelSize: 20
-                            weight: Font.DemiBold
-                        }
-                    }
-
-                    Text {
-                        width: parent.width
-                        text: panelRoot.powerBusy
-                            ? (panelRoot.operation.action === "power-on" ? "Turning on…" : "Turning off…")
-                            : backend.bluetoothStatusText
-                        color: Theme.heroMutedText
-                        elide: Text.ElideRight
-                        font {
-                            family: panelRoot.family
-                            pixelSize: 12
-                        }
-                    }
-
-                    Row {
-                        spacing: 8
-
-                        Pill {
-                            label: backend.bluetoothEnabled ? "Radio on" : "Radio off"
-                            active: backend.bluetoothEnabled
-                        }
-
-                        Pill {
-                            label: backend.bluetoothConnected ? "Connected" : "Idle"
-                            active: backend.bluetoothConnected
-                        }
-                    }
-                }
-
-                RadioPowerButton {
-                    id: powerButton
-                    anchors {
                         right: parent.right
                         verticalCenter: parent.verticalCenter
+                        leftMargin: 18
                         rightMargin: 18
                     }
 
-                    checked: backend.bluetoothEnabled
-                    busy: panelRoot.powerBusy
-                    pendingChecked: panelRoot.operation.action === "power-on"
-                    enabled: !panelRoot.operationBusy && !panelRoot.deviceActionBusy
-                    onClicked: backend.setBluetoothEnabled(!backend.bluetoothEnabled)
+                    spacing: 10
+
+                    RadioLink {
+                        objectName: "bluetoothLink"
+                        width: parent.width
+                        name: backend.bluetoothDeviceName
+                        status: panelRoot.powerBusy
+                            ? (panelRoot.operation.action === "power-on" ? "Turning on…" : "Turning off…")
+                            : backend.bluetoothStatusText
+                        connected: backend.bluetoothConnected
+                        working: bluetoothOrb.working
+                        animationEnabled: panelRoot.opened
+                    }
+
+                    RadioPowerSwitch {
+                        width: parent.width
+                        checked: backend.bluetoothEnabled
+                        busy: panelRoot.powerBusy
+                        pendingChecked: panelRoot.operation.action === "power-on"
+                        animationEnabled: panelRoot.opened
+                        enabled: !panelRoot.operationBusy && !panelRoot.deviceActionBusy
+                        onPowerRequested: on => backend.setBluetoothEnabled(on)
+                    }
                 }
             }
 
@@ -614,28 +582,6 @@ Item {
             font {
                 family: panelRoot.family
                 pixelSize: 12
-                weight: Font.DemiBold
-            }
-        }
-    }
-
-    component Pill: Rectangle {
-        property string label: ""
-        property bool active: false
-
-        width: pillText.width + 18
-        height: 22
-        radius: 11
-        color: active ? Theme.heroControlHover : Theme.heroControl
-
-        Text {
-            id: pillText
-            anchors.centerIn: parent
-            text: parent.label
-            color: parent.active ? Theme.heroText : Theme.heroMutedText
-            font {
-                family: panelRoot.family
-                pixelSize: 10
                 weight: Font.DemiBold
             }
         }

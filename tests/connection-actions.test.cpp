@@ -287,7 +287,7 @@ esac
             {{QStringLiteral("standalone"), true}, {QStringLiteral("opened"), true}}));
         QVERIFY2(panel, qPrintable(component.errorString()));
         QObject *discovery = panel->findChild<QObject *>(radio + "DiscoveryStatus");
-        QObject *power = panel->findChild<QObject *>("radioPowerButton");
+        QObject *power = panel->findChild<QObject *>("radioPowerSwitch");
         QVERIFY(discovery && power);
         const auto powered = [&]() { return wifi ? backend.wifiEnabled() : backend.bluetoothEnabled(); };
         const auto list = [&]() { return wifi ? backend.wifiNetworks() : backend.bluetoothDevices(); };
@@ -436,7 +436,7 @@ esac
             QTest::qWait(200);
             const QString radio = name == QLatin1String("BluetoothPanel") ? "bluetooth" : "wifi";
             QTRY_VERIFY(!state(backend, radio).value("busy").toBool());
-            QObject *power = panel->findChild<QObject *>("radioPowerButton");
+            QObject *power = panel->findChild<QObject *>("radioPowerSwitch");
             QObject *scan = panel->findChild<QObject *>("scanButton");
             QObject *settings = panel->findChild<QObject *>("settingsButton");
             QVERIFY(power && scan && settings);
@@ -460,18 +460,27 @@ esac
                     QVERIFY(image.save(QDir(previews).filePath(radio + "-" + suffix + ".png")));
                 }
             };
-            auto *powerItem = qobject_cast<QQuickItem *>(power);
-            QVERIFY(powerItem);
-            const QPoint powerCenter = powerItem->mapToScene(
-                QPointF(powerItem->width() / 2, powerItem->height() / 2)).toPoint();
-            QSignalSpy powerClicks(power, SIGNAL(clicked()));
-            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, powerCenter);
+            auto *onButton = panel->findChild<QQuickItem *>("radioOnButton");
+            auto *offButton = panel->findChild<QQuickItem *>("radioOffButton");
+            QVERIFY(onButton && offButton);
+            const auto clickButton = [&](QQuickItem *button) {
+                QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(
+                    QPointF(button->width() / 2, button->height() / 2)).toPoint());
+            };
+            QSignalSpy powerClicks(power, SIGNAL(powerRequested(bool)));
+            QVERIFY(onButton->property("active").toBool());
+            QVERIFY(!offButton->property("active").toBool());
+            clickButton(onButton); // The active button must not toggle the radio.
+            QCOMPARE(powerClicks.count(), 0);
+            QVERIFY(!power->property("busy").toBool());
+            clickButton(offButton);
+            QVERIFY(offButton->property("active").toBool());
             QVERIFY(power->property("busy").toBool());
             QVERIFY(!power->property("pendingChecked").toBool());
             QVERIFY(!power->property("enabled").toBool());
             QVERIFY(!scan->property("enabled").toBool());
             QVERIFY(!settings->property("enabled").toBool());
-            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, powerCenter);
+            clickButton(offButton);
             QCOMPARE(powerClicks.count(), 1);
             QCOMPARE(state(backend, radio).value("action").toString(), QStringLiteral("power-off"));
             if (orb) QVERIFY(orb->property("working").toBool());
@@ -482,8 +491,9 @@ esac
             QVERIFY(power->property("enabled").toBool());
             QVERIFY(!scan->property("enabled").toBool());
             capture("off");
-            if (radio == QLatin1String("bluetooth")) backend.setBluetoothEnabled(true);
-            else backend.setWifiEnabled(true);
+            clickButton(onButton);
+            QCOMPARE(powerClicks.count(), 2);
+            QVERIFY(onButton->property("active").toBool());
             QVERIFY(power->property("pendingChecked").toBool());
             QTRY_VERIFY(!state(backend, radio).value("busy").toBool());
             QVERIFY(power->property("checked").toBool());

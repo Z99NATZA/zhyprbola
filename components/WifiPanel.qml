@@ -215,68 +215,39 @@ Item {
                 Column {
                     anchors {
                         left: signalOrb.right
-                        right: powerButton.left
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: 18
-                        rightMargin: 14
-                    }
-
-                    spacing: 6
-
-                    Text {
-                        width: parent.width
-                        text: panelRoot.connectingSsid || panelRoot.disconnectingSsid || backend.wifiSsid
-                        color: Theme.heroText
-                        elide: Text.ElideRight
-                        font {
-                            family: panelRoot.family
-                            pixelSize: 20
-                            weight: Font.DemiBold
-                        }
-                    }
-
-                    Text {
-                        width: parent.width
-                        text: panelRoot.powerBusy
-                            ? (panelRoot.operation.action === "power-on" ? "Turning on…" : "Turning off…")
-                            : panelRoot.connectingSsid ? "Connecting…"
-                            : panelRoot.disconnectingSsid ? "Disconnecting…" : backend.wifiStatusText
-                        color: Theme.heroMutedText
-                        elide: Text.ElideRight
-                        font {
-                            family: panelRoot.family
-                            pixelSize: 12
-                        }
-                    }
-
-                    Row {
-                        spacing: 8
-
-                        Pill {
-                            label: backend.wifiEnabled ? "Radio on" : "Radio off"
-                            active: backend.wifiEnabled
-                        }
-
-                        Pill {
-                            label: backend.wifiConnected ? "Connected" : "Idle"
-                            active: backend.wifiConnected
-                        }
-                    }
-                }
-
-                RadioPowerButton {
-                    id: powerButton
-                    anchors {
                         right: parent.right
                         verticalCenter: parent.verticalCenter
+                        leftMargin: 18
                         rightMargin: 18
                     }
 
-                    checked: backend.wifiEnabled
-                    busy: panelRoot.powerBusy
-                    pendingChecked: panelRoot.operation.action === "power-on"
-                    enabled: !panelRoot.operationBusy && !panelRoot.actionBusy
-                    onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
+                    spacing: 10
+
+                    RadioLink {
+                        objectName: "wifiLink"
+                        width: parent.width
+                        name: panelRoot.connectingSsid || panelRoot.disconnectingSsid || backend.wifiSsid
+                        status: panelRoot.powerBusy
+                            ? (panelRoot.operation.action === "power-on" ? "Turning on…" : "Turning off…")
+                            : panelRoot.connectingSsid ? "Connecting…"
+                            : panelRoot.disconnectingSsid ? "Disconnecting…"
+                            : backend.wifiConnected ? "Connected · " + backend.wifiStatusText
+                            : backend.wifiStatusText
+                        connected: backend.wifiConnected
+                            && !panelRoot.connectingSsid && !panelRoot.disconnectingSsid
+                        working: signalOrb.working
+                        animationEnabled: panelRoot.opened
+                    }
+
+                    RadioPowerSwitch {
+                        width: parent.width
+                        checked: backend.wifiEnabled
+                        busy: panelRoot.powerBusy
+                        pendingChecked: panelRoot.operation.action === "power-on"
+                        animationEnabled: panelRoot.opened
+                        enabled: !panelRoot.operationBusy && !panelRoot.actionBusy
+                        onPowerRequested: on => backend.setWifiEnabled(on)
+                    }
                 }
             }
 
@@ -830,28 +801,6 @@ Item {
             font {
                 family: panelRoot.family
                 pixelSize: 12
-                weight: Font.DemiBold
-            }
-        }
-    }
-
-    component Pill: Rectangle {
-        property string label: ""
-        property bool active: false
-
-        width: pillText.width + 18
-        height: 22
-        radius: 11
-        color: active ? Theme.heroControlHover : Theme.heroControl
-
-        Text {
-            id: pillText
-            anchors.centerIn: parent
-            text: parent.label
-            color: parent.active ? Theme.heroText : Theme.heroMutedText
-            font {
-                family: panelRoot.family
-                pixelSize: 10
                 weight: Font.DemiBold
             }
         }
