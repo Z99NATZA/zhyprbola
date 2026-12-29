@@ -32,6 +32,15 @@ Item {
         wifiPasswordInput.forceActiveFocus()
     }
 
+    // The network can also be joined from outside, such as GNOME's password prompt.
+    function dismissObsoletePassword() {
+        if (!passwordSsid || connectingSsid || !backend.wifiConnected || backend.wifiSsid !== passwordSsid)
+            return
+        wifiPasswordInput.text = ""
+        passwordError = ""
+        passwordSsid = ""
+    }
+
     function connectNetwork(ssid, secure, saved) {
         if (!ssid || actionBusy || !backend.wifiEnabled)
             return
@@ -74,6 +83,10 @@ Item {
 
     Connections {
         target: backend
+        function onSystemChanged() {
+            panelRoot.dismissObsoletePassword()
+        }
+
         function onWifiConnectionFinished(ssid, success, needsPassword) {
             if (ssid !== panelRoot.connectingSsid)
                 return
@@ -91,6 +104,7 @@ Item {
                 panelRoot.failedSsid = ssid
                 panelRoot.failureMessage = "Could not connect"
             }
+            panelRoot.dismissObsoletePassword()
         }
 
         function onWifiDisconnectionFinished(ssid, success) {

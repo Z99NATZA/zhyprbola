@@ -2805,7 +2805,9 @@ void Backend::connectWifiNetwork(const QString &ssid, bool secure, bool saved,
     const QString &password) {
     if (ssid.isEmpty() || QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty()) return;
 
-    QStringList arguments = {QStringLiteral("--wait"), QStringLiteral("20")};
+    // The desktop's own password prompt (GNOME) can run during activation, and
+    // NetworkManager gives it 120 s. Outwait it, or a slow typist looks like a failure.
+    QStringList arguments = {QStringLiteral("--wait"), QStringLiteral("180")};
     if (saved && password.isEmpty())
         arguments << QStringLiteral("connection") << QStringLiteral("up")
                   << QStringLiteral("id") << ssid;

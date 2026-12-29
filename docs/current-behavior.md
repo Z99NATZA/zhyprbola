@@ -109,6 +109,8 @@ Empty lists show an animated search icon until discovery and delayed results fin
 
 Wi-Fi requests a password when needed, locks input during connection, and allows
 another attempt after an error.
+It waits while GNOME's own password prompt is open, and closes its password form
+if the network gets connected elsewhere.
 Right-click either panel: Border show|hide and the panel's own Opacity, as on
 Clock and Weather.
 ```

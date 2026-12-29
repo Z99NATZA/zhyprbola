@@ -591,6 +591,13 @@ esac
                 QFile actions(directory.filePath("state-wifi-actions"));
                 QVERIFY(actions.open(QIODevice::ReadOnly));
                 QCOMPARE(actions.readAll(), QByteArray("disconnect\nconnect\nconnect\n"));
+                // Joining from elsewhere (GNOME's prompt) must dismiss our password form.
+                QVERIFY(QMetaObject::invokeMethod(panel.get(), "showPassword",
+                    Q_ARG(QVariant, QStringLiteral("Test Wi-Fi"))));
+                QCOMPARE(panel->property("passwordSsid").toString(), QStringLiteral("Test Wi-Fi"));
+                write("state-wifi-ssid", "Test Wi-Fi\n");
+                backend.refreshStatus();
+                QTRY_COMPARE(panel->property("passwordSsid").toString(), QString());
             }
             item->setProperty("opened", false);
             if (orb) {
