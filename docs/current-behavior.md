@@ -61,8 +61,9 @@ move/reorder it. Dragging near the viewport edge scrolls the layout editor.
 Settings -> Dock also links to the layout editor, alongside position, ungrouping,
 auto-hide, and dock opacity.
 Auto-hide (off by default) slides the dock past its screen edge and gives maximized
-windows the full screen. Pushing the pointer into that edge (GNOME hot-corner
-pressure: 100 px within 1 s) slides it back; it hides 0.5 s after the pointer
+windows the full screen. Touching that edge, pausing at least 0.15 s, and
+pushing into it again within 1 s slides it back (except over fullscreen windows).
+Leaving the edge starts over. The dock hides 0.5 s after the pointer
 leaves, but stays while a dock menu is open or an item is pressed or dragged.
 Screenshots and Show Desktop handles on the same edge slide with it. The edge
 spectrum stays on the screen edge instead of attaching to the dock. Pinned apps and Running apps can be hidden and restored like

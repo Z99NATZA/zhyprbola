@@ -2359,3 +2359,80 @@ test('edge spectrum remembers window menu choices and Hide turns it off', () => 
     assert.equal(signals.size, 0);
     assert.equal(dock._edgeWindow, null);
 });
+
+function autohideFixture(side = 'bottom') {
+    const {dock, context} = fixture();
+    const barriers = [];
+    Object.assign(context.GLib, {
+        PRIORITY_DEFAULT: 0,
+        get_monotonic_time: () => 0,
+        timeout_add: () => 1,
+    });
+    context.Meta.BarrierDirection = {POSITIVE_X: 1, POSITIVE_Y: 2, NEGATIVE_X: 4, NEGATIVE_Y: 8};
+    context.Meta.Barrier = class {
+        constructor() { barriers.push(this); this.released = 0; }
+        connect(name, callback) { this[name] = callback; }
+        release() { this.released++; }
+        destroy() { this.destroyed = true; }
+    };
+    context.Shell.ActionMode = {NORMAL: 1, OVERVIEW: 2};
+    context.Main.actionMode = 1;
+    Object.assign(dock, {_dockPosition: side, _dockAutohide: true, _dockRevealed: false,
+        _applyDockReveal() {}});
+    dock._updateDockBarrier();
+    const [barrier] = barriers;
+    return {dock, context, barrier,
+        hit(...times) {
+            for (const time of times)
+                barrier.hit(barrier, {time, dx: 5, dy: 1});
+        }};
+}
+
+test('auto-hide reveals on a second light push into every edge', () => {
+    for (const side of ['bottom', 'top', 'left', 'right']) {
+        const {dock, hit, barrier} = autohideFixture(side);
+        hit(5000, 5010, 5020);
+        assert.equal(dock._dockRevealed, false, 'the first touch only arms');
+        hit(5300);
+        assert.equal(dock._dockRevealed, true, side);
+        hit(5310);
+        assert.equal(barrier.released, 1);
+    }
+});
+
+test('auto-hide treats one long push as a single touch', () => {
+    const {dock, hit} = autohideFixture();
+    for (let time = 0; time <= 3000; time += 50)
+        hit(time);
+    assert.equal(dock._dockRevealed, false);
+});
+
+test('auto-hide starts over after a timeout or leaving the edge', () => {
+    const {dock, hit, barrier} = autohideFixture();
+    hit(0, 1500);
+    assert.equal(dock._dockRevealed, false, 'a late push is a new first touch');
+    barrier.left();
+    hit(1800);
+    assert.equal(dock._dockRevealed, false, 'returning to the edge is a new first touch');
+    hit(2100);
+    assert.equal(dock._dockRevealed, true);
+});
+
+test('auto-hide stays hidden over fullscreen windows and outside normal modes', () => {
+    const {dock, context, hit} = autohideFixture();
+    context.Main.layoutManager.primaryMonitor.inFullscreen = true;
+    hit(0, 300);
+    assert.equal(dock._dockRevealed, false);
+    context.Main.layoutManager.primaryMonitor.inFullscreen = false;
+    context.Main.actionMode = 4;
+    hit(600);
+    assert.equal(dock._dockRevealed, false);
+});
+
+test('destroying the auto-hide barrier forgets the first touch', () => {
+    const {dock, hit, barrier} = autohideFixture();
+    hit(0);
+    dock._destroyDockBarrier();
+    assert.equal(dock._dockEdgePushTime, null);
+    assert.equal(barrier.destroyed, true);
+});

@@ -11,7 +11,6 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {AppMenu} from 'resource:///org/gnome/shell/ui/appMenu.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
-import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Keyboard from 'resource:///org/gnome/shell/ui/status/keyboard.js';
@@ -39,11 +38,12 @@ const DOCK_CONFIG = Object.freeze({
     groupSpacing: 4,
     padding: 4,
 });
-// Auto-hide reveals the dock when the pointer keeps pushing into its screen
-// edge, with the same pressure GNOME uses for the hot corner.
+// Auto-hide reveals the dock on a second push into its screen edge, so the
+// first touch leaves controls at a window's edge usable. Any push counts,
+// whatever its speed or angle, unlike GNOME's hot-corner pressure.
 const DOCK_AUTOHIDE = Object.freeze({
-    pressureThreshold: 100, // px of pointer push
-    pressureTimeout: 1000, // ms
+    pushPause: 150, // ms without pushing that separates two pushes
+    pushTimeout: 1000, // ms to push again
     hideDelay: 500, // ms after the pointer leaves
     checkInterval: 100, // ms
     duration: 200, // ms slide
@@ -622,19 +622,15 @@ export default class ZhyprbolaExtension extends Extension {
         if (!geometry)
             return;
         try {
-            this._dockPressure = new Layout.PressureBarrier(DOCK_AUTOHIDE.pressureThreshold,
-                DOCK_AUTOHIDE.pressureTimeout, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
-            this._dockPressure.connect('trigger', () => {
-                if (!Main.layoutManager.primaryMonitor?.inFullscreen)
-                    this._revealDock();
-            });
             this._dockBarrier = new Meta.Barrier({backend: global.backend, ...geometry});
-            this._dockPressure.addBarrier(this._dockBarrier);
-            // Once revealed, let the pointer through to a neighbouring monitor.
             this._dockBarrier.connect('hit', (barrier, event) => {
+                // Once revealed, let the pointer through to a neighbouring monitor.
                 if (this._dockRevealed)
                     barrier.release(event);
+                else
+                    this._pushDockEdge(event.time);
             });
+            this._dockBarrier.connect('left', () => (this._dockEdgePushTime = null));
             this._dockBarrierKey = key;
         } catch (error) {
             logError(error, 'Failed to create the dock auto-hide barrier');
@@ -643,14 +639,23 @@ export default class ZhyprbolaExtension extends Extension {
     }
 
     _destroyDockBarrier() {
-        if (this._dockBarrier) {
-            this._dockPressure?.removeBarrier(this._dockBarrier);
-            this._dockBarrier.destroy();
-            this._dockBarrier = null;
-        }
-        this._dockPressure?.destroy();
-        this._dockPressure = null;
+        this._dockEdgePushTime = null;
+        this._dockBarrier?.destroy();
+        this._dockBarrier = null;
         this._dockBarrierKey = '';
+    }
+
+    // One push reports many hits; a short pause between hits starts another.
+    _pushDockEdge(time) {
+        const pause = time - (this._dockEdgePushTime ?? -Infinity);
+        this._dockEdgePushTime = time;
+        if (pause < DOCK_AUTOHIDE.pushPause || pause > DOCK_AUTOHIDE.pushTimeout)
+            return;
+        const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
+        if (!(Main.actionMode & modes) || Main.layoutManager.primaryMonitor?.inFullscreen)
+            return;
+        this._dockEdgePushTime = null;
+        this._revealDock();
     }
 
     _revealDock() {
