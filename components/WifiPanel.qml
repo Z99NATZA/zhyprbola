@@ -254,7 +254,6 @@ Item {
                     }
 
                     RadioPowerSwitch {
-                        width: parent.width
                         checked: backend.wifiEnabled
                         busy: panelRoot.powerBusy
                         pendingChecked: panelRoot.operation.action === "power-on"

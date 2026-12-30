@@ -103,7 +103,7 @@ system connection settings.
 Hero icons show radar rings and a counterclockwise orbit, faster while working.
 Turning the radio off fades and stops the animation.
 A vertical wire links the connection name to its status; it parts when disconnected.
-Matching On and Off buttons set the power; a light circles the active one and a dot sits below it.
+A sliding switch sets the power; a light circles it while the radio is on.
 Tabs slide/fade; list rows enter in sequence.
 Pending actions show a spinner and disable conflicting controls.
 Empty lists show an animated search icon until discovery and delayed results finish.

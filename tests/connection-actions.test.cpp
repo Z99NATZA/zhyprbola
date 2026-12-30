@@ -460,27 +460,26 @@ esac
                     QVERIFY(image.save(QDir(previews).filePath(radio + "-" + suffix + ".png")));
                 }
             };
-            auto *onButton = panel->findChild<QQuickItem *>("radioOnButton");
-            auto *offButton = panel->findChild<QQuickItem *>("radioOffButton");
-            QVERIFY(onButton && offButton);
-            const auto clickButton = [&](QQuickItem *button) {
-                QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(
-                    QPointF(button->width() / 2, button->height() / 2)).toPoint());
+            auto *powerItem = qobject_cast<QQuickItem *>(power);
+            auto *knob = panel->findChild<QQuickItem *>("radioSwitchKnob");
+            QVERIFY(powerItem && knob);
+            const auto clickSwitch = [&]() {
+                QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, powerItem->mapToScene(
+                    QPointF(powerItem->width() / 2, powerItem->height() / 2)).toPoint());
             };
             QSignalSpy powerClicks(power, SIGNAL(powerRequested(bool)));
-            QVERIFY(onButton->property("active").toBool());
-            QVERIFY(!offButton->property("active").toBool());
-            clickButton(onButton); // The active button must not toggle the radio.
-            QCOMPARE(powerClicks.count(), 0);
-            QVERIFY(!power->property("busy").toBool());
-            clickButton(offButton);
-            QVERIFY(offButton->property("active").toBool());
+            QVERIFY(power->property("activeOn").toBool());
+            const double knobOnX = knob->x();
+            clickSwitch();
+            QCOMPARE(powerClicks.count(), 1);
+            QCOMPARE(powerClicks.last().at(0).toBool(), false);
+            QVERIFY(!power->property("activeOn").toBool());
             QVERIFY(power->property("busy").toBool());
             QVERIFY(!power->property("pendingChecked").toBool());
             QVERIFY(!power->property("enabled").toBool());
             QVERIFY(!scan->property("enabled").toBool());
             QVERIFY(!settings->property("enabled").toBool());
-            clickButton(offButton);
+            clickSwitch(); // Clicks while busy must not queue another request.
             QCOMPARE(powerClicks.count(), 1);
             QCOMPARE(state(backend, radio).value("action").toString(), QStringLiteral("power-off"));
             if (orb) QVERIFY(orb->property("working").toBool());
@@ -490,10 +489,13 @@ esac
             if (orb) QVERIFY(!orb->property("animating").toBool());
             QVERIFY(power->property("enabled").toBool());
             QVERIFY(!scan->property("enabled").toBool());
+            QTRY_COMPARE(knob->x(), 4.0);
+            QVERIFY(knob->x() < knobOnX);
             capture("off");
-            clickButton(onButton);
+            clickSwitch();
             QCOMPARE(powerClicks.count(), 2);
-            QVERIFY(onButton->property("active").toBool());
+            QCOMPARE(powerClicks.last().at(0).toBool(), true);
+            QVERIFY(power->property("activeOn").toBool());
             QVERIFY(power->property("pendingChecked").toBool());
             QTRY_VERIFY(!state(backend, radio).value("busy").toBool());
             QVERIFY(power->property("checked").toBool());
