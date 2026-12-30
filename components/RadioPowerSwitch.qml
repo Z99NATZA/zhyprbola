@@ -1,6 +1,6 @@
 import QtQuick
 
-// Explicit On and Off buttons; a light circles whichever one is active.
+// Matching On and Off buttons; a light circles the active one, with a dot below it.
 Item {
     id: control
     objectName: "radioPowerSwitch"
@@ -9,10 +9,11 @@ Item {
     property bool pendingChecked: !checked
     property bool animationEnabled: true
     readonly property bool activeOn: busy ? pendingChecked : checked
+    readonly property int buttonHeight: 34
     signal powerRequested(bool on)
 
     implicitWidth: 188
-    implicitHeight: 34
+    implicitHeight: buttonHeight + 8
 
     Row {
         anchors.fill: parent
@@ -36,7 +37,7 @@ Item {
         readonly property bool pending: active && control.busy
 
         width: (control.width - 8) / 2
-        height: control.height
+        height: control.buttonHeight
         scale: optionMouse.pressed && !active ? 0.95 : 1
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
@@ -55,19 +56,33 @@ Item {
             anchors.fill: parent
             anchors.margins: 4
             radius: height / 2
-            color: option.active ? Theme.heroText
-                : optionMouse.containsMouse ? Theme.heroControlHover : Theme.heroControl
-            Behavior on color { ColorAnimation { duration: 180 } }
+            color: Theme.heroText
+            opacity: optionMouse.containsMouse && !option.active ? 0.85 : 1
+            Behavior on opacity { NumberAnimation { duration: 180 } }
         }
 
         Text {
             anchors.centerIn: parent
             text: option.powersOn ? "On" : "Off"
-            color: option.active ? Theme.heroSurface : Theme.heroText
+            color: Theme.heroSurface
             font.family: Qt.application.font.family
             font.pixelSize: 12
             font.weight: Font.DemiBold
-            Behavior on color { ColorAnimation { duration: 180 } }
+        }
+
+        Rectangle {
+            objectName: "radioActiveDot"
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.bottom
+            anchors.topMargin: 2
+            width: 6
+            height: 6
+            radius: 3
+            color: Theme.heroText
+            opacity: option.active ? 1 : 0
+            scale: option.active ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
 
         Canvas {
