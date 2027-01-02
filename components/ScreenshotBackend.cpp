@@ -17,6 +17,15 @@
 #include <QUrl>
 
 namespace {
+// Key of the browser and its previews in the shared card-opacity and card-border files.
+const QString cardKey = QStringLiteral("screenshots");
+
+QJsonObject readJsonObject(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+
 QStringList opacityComponentKeys() {
     return {QStringLiteral("date-display"), QStringLiteral("time-display"),
         QStringLiteral("settings"), QStringLiteral("bluetooth"), QStringLiteral("wifi"),
@@ -141,6 +150,7 @@ void ScreenshotBackend::refresh() {
         m_opacityDisabledComponents = opacityComponents.second;
         emit componentOpacityChanged();
     }
+    refreshCardSettings();
     QFile settings(m_settingsPath);
     if (settings.open(QIODevice::ReadOnly)) {
         const QJsonObject object = QJsonDocument::fromJson(settings.readAll()).object();
@@ -168,6 +178,51 @@ void ScreenshotBackend::refresh() {
         }
     }
     refreshFiles();
+}
+
+void ScreenshotBackend::refreshCardSettings() {
+    const QDir configDir(QFileInfo(m_settingsPath).absolutePath());
+    QVariantMap opacities;
+    const int opacity = readJsonObject(configDir.filePath(QStringLiteral("card-opacity")))
+        .value(cardKey).toInt(-1);
+    if (opacity >= 0 && opacity <= 100) opacities.insert(cardKey, opacity);
+    if (opacities != m_cardOpacities) {
+        m_cardOpacities = opacities;
+        emit componentOpacityChanged();
+    }
+    QVariantMap modes;
+    const QString mode = readJsonObject(configDir.filePath(QStringLiteral("card-border")))
+        .value(cardKey).toString();
+    if (mode == QLatin1String("show") || mode == QLatin1String("hide"))
+        modes.insert(cardKey, mode);
+    if (modes != m_cardBorderModes) {
+        m_cardBorderModes = modes;
+        emit cardBorderModesChanged();
+    }
+}
+
+// Other cards share these files, so only this key is replaced.
+bool ScreenshotBackend::saveCardSetting(const QString &name, const QJsonValue &value) {
+    const QString path = QDir(QFileInfo(m_settingsPath).absolutePath()).filePath(name);
+    QJsonObject saved = readJsonObject(path);
+    saved.insert(cardKey, value);
+    QSaveFile file(path);
+    const QByteArray json = QJsonDocument(saved).toJson(QJsonDocument::Compact) + '\n';
+    if (file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit())
+        return true;
+    setError(QStringLiteral("Cannot save window appearance."));
+    return false;
+}
+
+void ScreenshotBackend::setCardOpacity(const QString &key, int opacity) {
+    if (key != cardKey) return;
+    if (saveCardSetting(QStringLiteral("card-opacity"), qBound(0, opacity, 100)))
+        refreshCardSettings();
+}
+
+void ScreenshotBackend::setCardBorderMode(const QString &key, const QString &mode) {
+    if (key != cardKey || (mode != QLatin1String("show") && mode != QLatin1String("hide"))) return;
+    if (saveCardSetting(QStringLiteral("card-border"), mode)) refreshCardSettings();
 }
 
 void ScreenshotBackend::refreshFiles(const QString &renamedPath, const QString &newPath) {

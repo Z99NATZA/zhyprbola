@@ -41,7 +41,7 @@ Window {
     Shortcut { sequence: "Ctrl+A"; enabled: !host.renameEditor; onActivated: screenshots.selectAll() }
     Shortcut { sequence: "Delete"; enabled: !host.renameEditor; onActivated: screenshots.deleteSelected() }
     Shortcut { sequence: "Ctrl+Z"; enabled: !host.renameEditor; onActivated: screenshots.undo() }
-    Shortcut { sequence: "Escape"; enabled: !host.renameEditor; onActivated: screenshots.dismiss() }
+    Shortcut { sequence: "Escape"; enabled: !host.renameEditor && !browserMenu.menuVisible; onActivated: screenshots.dismiss() }
     onActiveChanged: {
         if (active) screenshots.refresh()
         else cancelRename()
@@ -61,8 +61,8 @@ Window {
         topRightRadius: screenshots.edgeSide === "right" ? 0 : 18
         bottomRightRadius: screenshots.edgeSide === "right" ? 0 : 18
         color: Components.Theme.componentSurfaceFor("screenshots")
-        border.width: Components.Theme.cardBorderWidth
-        border.color: Components.Theme.cardBorder
+        border.width: browserMenu.borderVisible ? 1 : 0
+        border.color: browserMenu.borderColor
 
         Text {
             x: 18; y: 16
@@ -411,6 +411,10 @@ Window {
                 }
             }
         }
+        Components.CardBorderMenu {
+            id: browserMenu
+            componentKey: "screenshots"
+        }
     }
 
     Component {
@@ -467,7 +471,7 @@ Window {
                 dismiss()
             }
 
-            Shortcut { sequence: "Escape"; onActivated: preview.dismiss() }
+            Shortcut { sequence: "Escape"; enabled: !previewMenu.menuVisible; onActivated: preview.dismiss() }
 
             HoverHandler {
                 parent: preview.contentItem
@@ -492,12 +496,19 @@ Window {
                 objectName: "screenshotPreviewImage"
                 anchors.fill: parent
                 source: preview.imageUrl
-                opacity: screenshots.opacityDisabledComponents.includes("screenshots")
-                    ? 1 : screenshots.componentOpacity / 100
+                opacity: Components.Theme.componentOpacityPercentFor("screenshots") / 100
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: false
                 onStatusChanged: preview.showImage()
+            }
+
+            Rectangle {
+                objectName: "screenshotPreviewBorder"
+                anchors.fill: parent
+                color: "transparent"
+                border.width: previewMenu.borderVisible ? 1 : 0
+                border.color: previewMenu.borderColor
             }
 
             MouseArea {
@@ -505,6 +516,13 @@ Window {
                 anchors.fill: parent
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: preview.startSystemMove()
+            }
+
+            Components.CardBorderMenu {
+                id: previewMenu
+                componentKey: "screenshots"
+                // A preview of a small screenshot can be smaller than the menu.
+                separateWindow: preview.width < 240 || preview.height < 100
             }
 
             Item {

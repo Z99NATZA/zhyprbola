@@ -63,12 +63,24 @@ Rectangle {
             onMoved: {
                 moved = true
                 Theme.previewCardOpacity(root.componentKey, Math.round(value))
+                if (!pressed) saveDelay.restart()
             }
-            onPressedChanged: {
-                if (pressed || !moved) return
+            onPressedChanged: if (!pressed) save()
+
+            function save() {
+                saveDelay.stop()
+                if (!moved) return
                 moved = false
                 backend.setCardOpacity(root.componentKey, Math.round(value))
                 Theme.previewCardOpacity(root.componentKey, undefined)
+            }
+
+            // In a menu with its own popup window, Qt drops the slider's press
+            // during a drag, so no release follows the last move.
+            Timer {
+                id: saveDelay
+                interval: 150
+                onTriggered: slider.save()
             }
 
             HoverHandler { cursorShape: Qt.PointingHandCursor }

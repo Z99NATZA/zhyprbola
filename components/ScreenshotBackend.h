@@ -4,6 +4,7 @@
 #include <QFileSystemWatcher>
 #include <QTimer>
 #include <QVariantList>
+#include <QVariantMap>
 
 class ScreenshotBackend : public QAbstractListModel {
     Q_OBJECT
@@ -18,6 +19,8 @@ class ScreenshotBackend : public QAbstractListModel {
     Q_PROPERTY(bool opened READ opened NOTIFY openedChanged)
     Q_PROPERTY(QString themeName READ themeName NOTIFY themeChanged)
     Q_PROPERTY(int componentOpacity READ componentOpacity NOTIFY componentOpacityChanged)
+    Q_PROPERTY(QVariantMap cardOpacities READ cardOpacities NOTIFY componentOpacityChanged)
+    Q_PROPERTY(QVariantMap cardBorderModes READ cardBorderModes NOTIFY cardBorderModesChanged)
     Q_PROPERTY(QStringList opacityEnabledComponents READ opacityEnabledComponents
         NOTIFY componentOpacityChanged)
     Q_PROPERTY(QStringList opacityDisabledComponents READ opacityDisabledComponents
@@ -38,11 +41,15 @@ public:
     bool opened() const { return m_opened; }
     QString themeName() const { return m_theme; }
     int componentOpacity() const { return m_componentOpacity; }
+    QVariantMap cardOpacities() const { return m_cardOpacities; }
+    QVariantMap cardBorderModes() const { return m_cardBorderModes; }
     QStringList opacityEnabledComponents() const { return m_opacityEnabledComponents; }
     QStringList opacityDisabledComponents() const { return m_opacityDisabledComponents; }
     Q_INVOKABLE void dismiss();
     Q_INVOKABLE void setPosition(const QString &side, const QString &alignment);
     Q_INVOKABLE void setEdgeSize(const QString &key, const QString &value);
+    Q_INVOKABLE void setCardOpacity(const QString &key, int opacity);
+    Q_INVOKABLE void setCardBorderMode(const QString &key, const QString &mode);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void select(int index, bool control, bool shift);
     Q_INVOKABLE void selectIndices(const QVariantList &indices);
@@ -62,9 +69,12 @@ signals:
     void openedChanged();
     void themeChanged();
     void componentOpacityChanged();
+    void cardBorderModesChanged();
     Q_SCRIPTABLE void dismissRequested();
 private:
     void refreshFiles(const QString &renamedPath = {}, const QString &newPath = {});
+    void refreshCardSettings();
+    bool saveCardSetting(const QString &name, const QJsonValue &value);
     void setError(const QString &error);
     QString m_directory;
     QStringList m_paths;
@@ -78,6 +88,8 @@ private:
     QString m_settingsPath;
     QString m_theme = QStringLiteral("current");
     int m_componentOpacity = 100;
+    QVariantMap m_cardOpacities;
+    QVariantMap m_cardBorderModes;
     QStringList m_opacityEnabledComponents;
     QStringList m_opacityDisabledComponents;
     bool m_opened = true;

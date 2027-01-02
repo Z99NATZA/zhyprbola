@@ -864,8 +864,8 @@ void Backend::refreshRadio(const QString &radio, Completion completed) {
 }
 
 // Cards with their own border and opacity: set from a card's right-click menu,
-// or from Settings for the key visualizer. Note lives in its own window, so it
-// is not one of componentKeys().
+// or from Settings for the key visualizer. Note and Screenshots live in their own
+// windows, so they are not componentKeys(). ScreenshotBackend writes its own key.
 QStringList cardBorderKeys() {
     return {
         QStringLiteral("clock"),
@@ -879,7 +879,8 @@ QStringList cardBorderKeys() {
         QStringLiteral("radial-spectrum"),
         QStringLiteral("key-visualizer"),
         QStringLiteral("wifi"),
-        QStringLiteral("bluetooth")
+        QStringLiteral("bluetooth"),
+        QStringLiteral("screenshots")
     };
 }
 

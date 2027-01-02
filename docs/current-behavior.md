@@ -88,7 +88,9 @@ when the pointer leaves a row; keyboard navigation still highlights its focus.
 
 Settings -> Opacity: drag surfaces between Opacity and Default; range 0-100%.
 Settings and Screenshots can move between these lists.
-Screenshots appears only here and defaults to opacity, affecting browser and previews.
+Screenshots defaults to opacity, affecting browser and previews.
+Right-click the Screenshots browser or a preview: Border show|hide and Opacity, as
+on the Weather card. The browser and all previews share both values.
 Preview controls, text, icons, other controls, the dock, and Shell popups stay opaque.
 ```
 

@@ -198,6 +198,101 @@ private slots:
         QCOMPARE(close->opacity(), 1.0);
         QCOMPARE(resize->opacity(), 1.0);
     }
+    void appearanceMenuOnBrowserAndPreviews_data() {
+        QTest::addColumn<QSize>("imageSize");
+        QTest::newRow("large") << QSize(600, 600);
+        QTest::newRow("short") << QSize(300, 40);
+    }
+    void appearanceMenuOnBrowserAndPreviews() {
+        QFETCH(QSize, imageSize);
+        QTemporaryDir config;
+        QTemporaryDir images;
+        const QByteArray previous = qgetenv("XDG_CONFIG_HOME");
+        QStandardPaths::setTestModeEnabled(false);
+        qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+        const auto restoreConfig = qScopeGuard([previous] {
+            if (previous.isNull()) qunsetenv("XDG_CONFIG_HOME");
+            else qputenv("XDG_CONFIG_HOME", previous);
+            QStandardPaths::setTestModeEnabled(true);
+        });
+        QImage sample(imageSize, QImage::Format_RGB32);
+        sample.fill(Qt::red);
+        QVERIFY(sample.save(images.filePath("sample.png")));
+        ScreenshotBackend model(images.path());
+        write(config.filePath("zhyprbola/card-opacity"), R"({"weather":20})");
+        write(config.filePath("zhyprbola/card-border"), R"({"weather":"hide"})");
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("screenshots", &model);
+        engine.rootContext()->setContextProperty("backend", &model);
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../ScreenshotHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *surface = window->findChild<QQuickItem *>("screenshotSurface");
+        const auto borderWidth = [](QQuickItem *item) {
+            return qvariant_cast<QObject *>(item->property("border"))->property("width").toInt();
+        };
+        QCOMPARE(borderWidth(surface), 0);
+
+        // Browser: toggle the border; Escape closes only the menu.
+        auto *menu = surface->findChild<QObject *>("screenshots-border-menu");
+        QVERIFY(menu);
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, QPoint(200, 200));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        auto *toggle = menu->property("contentItem").value<QQuickItem *>()
+            ->findChild<QQuickItem *>("screenshots-border-toggle");
+        QVERIFY(toggle);
+        QTest::qWait(30);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+            toggle->mapToScene(toggle->boundingRect().center()).toPoint());
+        QTRY_COMPARE(borderWidth(surface), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(model.opened());
+
+        // Preview: same border, and the slider changes the image opacity.
+        QTest::mouseDClick(window, Qt::LeftButton, Qt::NoModifier, QPoint(80, 95));
+        QPointer<QQuickWindow> preview = window->findChild<QQuickWindow *>("screenshotPreviewWindow");
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(preview));
+        auto *image = preview->findChild<QQuickItem *>("screenshotPreviewImage");
+        auto *border = preview->findChild<QQuickItem *>("screenshotPreviewBorder");
+        QVERIFY(image && border);
+        QCOMPARE(borderWidth(border), 1);
+        QTest::mouseClick(preview, Qt::RightButton, Qt::NoModifier, QPoint(20, 20));
+        menu = preview->findChild<QObject *>("screenshots-border-menu");
+        QVERIFY(menu);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::qWait(50);
+        auto *slider = menu->property("contentItem").value<QQuickItem *>()
+            ->findChild<QQuickItem *>("screenshots-opacity-slider");
+        QVERIFY(slider && slider->window());
+        QCOMPARE(slider->window() != preview, imageSize.height() < 100);
+        QVERIFY(QRectF(QPointF(), QSizeF(slider->window()->size()))
+            .contains(slider->mapRectToScene(slider->boundingRect())));
+        const QPoint start = slider->mapToScene(QPointF(2, slider->height() / 2)).toPoint();
+        const QPoint half = slider->mapToScene(slider->boundingRect().center()).toPoint();
+        QTest::mousePress(slider->window(), Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(slider->window(), half);
+        QTest::mouseMove(slider->window(), half + QPoint(1, 0));
+        QTest::mouseRelease(slider->window(), Qt::LeftButton, Qt::NoModifier, half + QPoint(1, 0));
+        QTRY_VERIFY(model.cardOpacities().value("screenshots").toInt() > 20);
+        const int opacity = model.cardOpacities().value("screenshots").toInt();
+        QVERIFY(opacity > 20 && opacity < 80);
+        QCOMPARE(qRound(image->opacity() * 100), opacity);
+        QCOMPARE(qRound(surface->property("color").value<QColor>().alphaF() * 100), opacity);
+
+        // Saved for the next start, without touching other cards.
+        ScreenshotBackend reloaded(images.path());
+        QCOMPARE(reloaded.cardOpacities(), model.cardOpacities());
+        QCOMPARE(reloaded.cardBorderModes().value("screenshots").toString(), QString("show"));
+        for (const QString name : {"card-opacity", "card-border"}) {
+            QFile file(config.filePath("zhyprbola/" + name));
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QVERIFY(file.readAll().contains("weather"));
+        }
+    }
     void scrollbarOnlyAppearsOnOverflowAndKeepsReservedWidth() {
         QTemporaryDir dir;
         ScreenshotBackend model(dir.path());

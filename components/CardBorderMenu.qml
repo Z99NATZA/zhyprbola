@@ -15,6 +15,9 @@ Item {
     property string choiceLabel: ""
     property var choices: []
     property var choice
+    // For windows that can be smaller than the menu: open it as its own popup window.
+    property bool separateWindow: false
+    readonly property alias menuVisible: borderMenu.visible
 
     signal chosen(var value)
 
@@ -36,7 +39,8 @@ Item {
 
     Connections {
         target: root.Window.window
-        enabled: borderMenu.visible
+        // A separate popup window may take the focus itself; it closes on its own.
+        enabled: borderMenu.visible && !root.separateWindow
         function onActiveChanged() {
             if (!root.Window.window.active) borderMenu.close()
         }
@@ -46,6 +50,7 @@ Item {
         id: borderMenu
         objectName: root.componentKey + "-border-menu"
         parent: root.parent
+        popupType: root.separateWindow ? Controls.Popup.Window : Controls.Popup.Item
         margins: 4
         padding: 4
         focus: true
